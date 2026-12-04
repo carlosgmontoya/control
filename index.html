@@ -56,7 +56,6 @@ footer{margin-top:32px;color:var(--mute);font-size:14px}
         <a class="g" href="plan-s-en-linea/"><h3>Plan S en línea</h3><p>Juego de cartas multijugador de 2 a 4 personas, cada una en su dispositivo.</p></a>
         <a class="g" href="realimentacion/"><h3>Ponle la realimentación</h3><p>Dibuja la realimentación en diagramas con los módulos del laboratorio.</p></a>
         <a class="g" href="nivel/"><h3>Cierra el lazo</h3><p>Cablea la realimentación sobre esquemas del laboratorio: nivel, velocidad, posición y Elemento PT2.</p></a>
-        <a class="g" href="cartas/PlanS_Principiante_cartas.pdf"><h3>Cartas Plan S (PDF)</h3><p>Mazo Principiante para imprimir en tamaño carta, al 100 %.</p></a>
       </div>
     </section>
     <aside>
@@ -126,7 +125,7 @@ async function ranking(u){const ol=$('rk');ol.innerHTML='';
   data.forEach(r=>{const li=document.createElement('li');if(r.user_id===u.id)li.className='me';const n=document.createElement('span');n.textContent=r.nombre;
     const p=document.createElement('span');p.className='pts';p.textContent=r.total;li.append(n,p);ol.append(li)});
   $('rkNote').textContent=data.length?'Suma de puntos en todos los juegos.':'Todavía no hay puntajes.'}
-if(C){C.onUser(pintar);C.ready.then(pintar)}else pintar(null);
+if(C){C.barra('./');C.onUser(pintar);C.ready.then(pintar)}else pintar(null);
 }
 </script>
 </body>

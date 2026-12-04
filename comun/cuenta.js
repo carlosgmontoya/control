@@ -30,25 +30,47 @@
     return { total, puesto: (count || 0) + 1 };
   }
 
-  // Barra pequeña arriba de cada juego: quién juega y su total.
+  // Barra de navegación común: menú de juegos + quién juega, su total y su puesto.
+  const MENU = [['', 'Inicio'], ['emparejar/', 'Empareja'], ['plan-s-en-linea/', 'Plan S en línea'], ['realimentacion/', 'Ponle la realimentación'], ['nivel/', 'Cierra el lazo']];
   function barra(home) {
+    home = home || '../';
+    const st = document.createElement('style');
+    st.textContent = '.cnav{position:sticky;top:0;z-index:50;background:#1d2327;color:#f4f7f5;font:600 14px/1.3 Archivo,system-ui,sans-serif;' +
+      'display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;padding:6px max(3vw,12px)}' +
+      '.cnav nav{display:flex;gap:4px;overflow-x:auto;flex:1 1 auto;scrollbar-width:none}' +
+      '.cnav nav a{flex:none;color:#f4f7f5;text-decoration:none;padding:8px 10px;border-radius:8px;white-space:nowrap}' +
+      '.cnav nav a:hover,.cnav nav a:focus-visible{background:rgba(255,255,255,.12);outline:none}' +
+      '.cnav nav a[aria-current=page]{background:#ffcc4d;color:#1d2327}' +
+      '.cnav .who{white-space:nowrap;opacity:.92}.cnav .who a{color:#ffcc4d;text-decoration:none}';
+    document.head.appendChild(st);
     const b = document.createElement('div');
-    b.setAttribute('role', 'status');
-    b.style.cssText = 'position:sticky;top:0;z-index:50;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:space-between;' +
-      'padding:6px max(3vw,12px);background:#1d2327;color:#f4f7f5;font:600 14px/1.4 Archivo,system-ui,sans-serif';
-    const t = document.createElement('span');
-    const a = document.createElement('a');
-    a.href = home || '../';
-    a.style.cssText = 'color:#ffcc4d;text-decoration:none';
-    b.append(t, a);
+    b.className = 'cnav';
+    const nav = document.createElement('nav');
+    nav.setAttribute('aria-label', 'Juegos');
+    const here = location.pathname.replace(/index\.html$/, '');
+    MENU.forEach(([path, label]) => {
+      const a = document.createElement('a');
+      a.href = home + path;
+      a.textContent = label;
+      const abs = new URL(a.href, location.href).pathname;
+      if (abs === here) a.setAttribute('aria-current', 'page');
+      nav.append(a);
+    });
+    const who = document.createElement('span');
+    who.className = 'who';
+    who.setAttribute('role', 'status');
+    b.append(nav, who);
     document.body.prepend(b);
     const pintar = async () => {
-      if (!sb) { t.textContent = 'Tabla de récords no configurada: los puntos no se guardan.'; a.textContent = 'Inicio'; return }
-      if (!user) { t.textContent = 'Sin sesión: juegas en modo práctica y no sumas puntos.'; a.textContent = 'Iniciar sesión o registrarme'; return }
-      t.textContent = 'Jugando como ' + nombre(user);
-      a.textContent = 'Tabla general';
+      who.textContent = '';
+      if (!sb) { who.textContent = 'Modo práctica (tabla no configurada)'; return }
+      if (!user) {
+        who.append('Modo práctica: no sumas puntos · ');
+        const a = document.createElement('a'); a.href = home; a.textContent = 'Iniciar sesión'; who.append(a); return
+      }
+      who.textContent = nombre(user);
       const r = await miPuesto();
-      if (r && user) t.textContent = 'Jugando como ' + nombre(user) + ' · ' + r.total + ' puntos · puesto ' + r.puesto + ' en la tabla general';
+      if (r && user) who.textContent = nombre(user) + ' · ' + r.total + ' pts · puesto ' + r.puesto;
     };
     fns.push(pintar);
     ready.then(pintar);

@@ -49,15 +49,6 @@ h1 em{font-style:normal;color:var(--accent)}
   <h1>Plan S: <em>empareja</em></h1>
   <p class="sub">Une cada sistema (sus polos en el plano s y su G(s)) con la respuesta al escalón que le corresponde. Toca un sistema y luego su respuesta. Al resolver un desafío sale otro; cada uno suma a tu total acumulado, que es el que compite en la tabla. Juega hasta que quieras terminar.</p>
 
-  <section id="vAuth" class="panel auth" hidden>
-    <div class="tabs" role="group" aria-label="Acceso"><button id="tIn" aria-pressed="true">Iniciar sesión</button><button id="tUp" aria-pressed="false">Registrarme</button></div>
-    <label id="lName" hidden>Nombre para la tabla de récords<input id="fName" maxlength="40" autocomplete="name" placeholder="Ej. Ana López"></label>
-    <label>Correo<input id="fMail" type="email" autocomplete="email" placeholder="tu@correo.com"></label>
-    <label>Contraseña<input id="fPass" type="password" autocomplete="current-password" placeholder="Mínimo 6 caracteres"></label>
-    <div class="row"><button id="bAuth">Entrar</button><button id="bGuest" class="ghost">Practicar sin cuenta</button></div>
-    <p class="msg" id="authMsg" aria-live="polite"></p>
-    <p class="small" style="margin:0">Es la misma cuenta para todos los juegos del sitio. Sin cuenta puedes practicar, pero tu puntaje no entra en la tabla.</p>
-  </section>
   <p class="panel" id="noCfg" hidden>La tabla de récords no está configurada todavía (falta llenar <b>config.js</b>). Puedes practicar, pero los puntajes no se guardan.</p>
 </div>
 
@@ -78,7 +69,7 @@ h1 em{font-style:normal;color:var(--accent)}
 .feedback{min-height:1.6em;font-weight:700;margin:10px 0 0}
 </style>
 <section id="vGame" class="wrap" hidden>
-  <div class="who"><span id="whoTxt" class="small"></span><button id="bOut" class="ghost">Cerrar sesión</button></div>
+  <div class="who"><span id="whoTxt" class="small"></span></div>
   <div class="layout">
     <div>
       <div class="hud" aria-live="polite">
@@ -193,31 +184,12 @@ const CFG=window.PLANS_CONFIG||{};
 const sb=window.CUENTA?window.CUENTA.sb:null;
 let user=null,guest=false,mode='in';
 const P_OK=100,P_BAD=30;
-function show(v){$('vAuth').hidden=v!=='auth';$('vGame').hidden=v!=='game';$('noCfg').hidden=!!sb||v!=='game'}
+function show(v){$('vGame').hidden=v!=='game';$('noCfg').hidden=!!sb||v!=='game'}
 function nameOf(u){return (u?.user_metadata?.nombre||u?.email||'Estudiante').toString().slice(0,40)}
 
-// ---------- acceso ----------
-function setMode(m){mode=m;$('tIn').setAttribute('aria-pressed',m==='in');$('tUp').setAttribute('aria-pressed',m==='up');$('lName').hidden=m!=='up';
-  $('bAuth').textContent=m==='in'?'Entrar':'Crear cuenta';$('fPass').autocomplete=m==='in'?'current-password':'new-password';$('authMsg').textContent=''}
-$('tIn').onclick=()=>setMode('in');$('tUp').onclick=()=>setMode('up');
-function amsg(t,c){$('authMsg').textContent=t;$('authMsg').className='msg '+(c||'')}
-$('bAuth').onclick=async()=>{const email=$('fMail').value.trim(),password=$('fPass').value,nombre=$('fName').value.trim();
-  if(!email||password.length<6){amsg('Escribe tu correo y una contraseña de al menos 6 caracteres.','bad');return}
-  if(mode==='up'&&!nombre){amsg('Escribe el nombre que aparecerá en la tabla.','bad');$('fName').focus();return}
-  $('bAuth').disabled=true;amsg('Un momento…');
-  try{
-    if(mode==='up'){const {data,error}=await sb.auth.signUp({email,password,options:{data:{nombre}}});if(error)throw error;
-      if(!data.session){amsg('Cuenta creada. Revisa tu correo para confirmarla y luego inicia sesión.','good');setMode('in');return}user=data.user}
-    else{const {data,error}=await sb.auth.signInWithPassword({email,password});if(error)throw error;user=data.user}
-    enterGame();
-  }catch(e){amsg(trad(e.message),'bad')}finally{$('bAuth').disabled=false}};
-function trad(m=''){if(/Invalid login/i.test(m))return 'Correo o contraseña incorrectos.';if(/already registered/i.test(m))return 'Ese correo ya tiene cuenta: inicia sesión.';
-  if(/Email not confirmed/i.test(m))return 'Falta confirmar tu correo (revisa tu bandeja).';if(/rate limit/i.test(m))return 'Demasiados intentos; espera un momento.';return 'No se pudo: '+m}
 $('bEnd').onclick=()=>endSession();
-$('bGuest').onclick=()=>{guest=true;user=null;enterGame()};
-$('bOut').onclick=async()=>{if(sb&&user)await sb.auth.signOut();user=null;guest=false;stopTimer();G=null;total=null;show(sb?'auth':'game');if(!sb){guest=true;enterGame()}};
-function enterGame(){show('game');$('whoTxt').textContent=user?`Jugando como ${nameOf(user)}`:'Modo práctica: tu puntaje no se guarda';$('bOut').textContent=user?'Cerrar sesión':(sb?'Iniciar sesión':'Salir');
-  $('bOut').hidden=!sb&&!user;G=null;startScreen();hud();loadBoard()}
+function enterGame(){show('game');$('whoTxt').textContent=user?`Jugando como ${nameOf(user)}`:'Modo práctica: inicia sesión en la página de inicio para sumar puntos';
+  G=null;startScreen();hud();loadBoard()}
 
 // ---------- juego: desafíos continuos ----------
 let G=null,timer=null,total=null;
@@ -267,7 +239,7 @@ function endSession(){if(!G)return;
 // ---------- tabla de récords: puntos acumulados ----------
 async function loadBoard(){const ol=$('lb');ol.innerHTML='';
   if(!sb||!user){let b=0;try{b=+(localStorage.getItem('plans-emp-local')||0)}catch(e){}
-    $('lbNote').textContent=(sb?'Inicia sesión para competir en la tabla.':'Tabla de récords no configurada.')+(b?` Puntos acumulados en este dispositivo: ${b}.`:'');return}
+    $('lbNote').textContent=(sb?'Inicia sesión en la página de inicio para competir en la tabla.':'Tabla de récords no configurada.')+(b?` Puntos acumulados en este dispositivo: ${b}.`:'');return}
   const {data,error}=await sb.from('ranking').select('user_id,nombre,total,desafios').order('total',{ascending:false}).limit(20);
   if(error){$('lbNote').textContent='No se pudo cargar la tabla.';return}
   data.forEach(r=>{const li=document.createElement('li');if(r.user_id===user.id)li.className='me';const n=document.createElement('span');n.textContent=r.nombre;
@@ -278,9 +250,9 @@ async function loadBoard(){const ol=$('lb');ol.innerHTML='';
   const {count}=await sb.from('ranking').select('user_id',{count:'exact',head:true}).gt('total',mine.total);
   $('lbNote').textContent=`Vas en el puesto ${(count||0)+1} con ${mine.total} puntos en ${mine.desafios} desafíos.`}
 
-// ---------- arranque ----------
-(async()=>{if(!sb){guest=true;enterGame();return}
-  const {data}=await sb.auth.getSession();if(data.session){user=data.session.user;enterGame()}else show('auth')})();
+// ---------- arranque: usa la sesión global (el registro está en la página de inicio) ----------
+if(window.CUENTA){CUENTA.barra('../');CUENTA.onUser(u=>{user=u;guest=!u;$('whoTxt').textContent=u?`Jugando como ${nameOf(u)}`:'Modo práctica: inicia sesión en la página de inicio para sumar puntos';loadBoard()})}
+(async()=>{user=window.CUENTA?await CUENTA.ready:null;guest=!user;enterGame()})();
 }
 </script>
 </body>

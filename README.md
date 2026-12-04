@@ -8,7 +8,6 @@ Juegos didácticos para estudiantes de Sistemas de Control Automático (Escuela 
 | `nivel/` | Cierra el lazo: cablear la realimentación sobre esquemas del laboratorio (nivel, velocidad, posición angular y Elemento PT2) | Sí |
 | `emparejar/` | Plan S: empareja: unir sistemas con su respuesta al escalón en desafíos continuos; tabla de récords con puntos acumulados | Sí |
 | `plan-s-en-linea/` | Plan S en línea: juego de cartas multijugador (polos ↔ respuesta al escalón) | Sí (usa Supabase Realtime) |
-| `cartas/` | PDF con el mazo Plan S Principiante para imprimir | Sí |
 
 ## Publicar con GitHub Pages
 
@@ -45,10 +44,6 @@ Configuración, una sola vez:
 Plan S en línea también usa este proyecto (Supabase Realtime) para pasar las jugadas entre dispositivos; no guarda nada de la partida.
 
 Limitación: los puntos se calculan en el navegador, así que alguien con conocimientos técnicos podría enviar puntajes falsos (cada registro está limitado a 1000 puntos). Puedes revisar y borrar filas en **Table Editor → scores**.
-
-## Nota sobre el mazo impreso
-
-El PDF de `cartas/` es la primera versión del mazo (26 sistemas + 28 respuestas). Las reglas finales para 4 jugadores usan 4 sistemas + 4 respuestas por tipo (56 cartas), igual que la versión en línea.
 
 ## Nota sobre los esquemas de "Cierra el lazo"
 
