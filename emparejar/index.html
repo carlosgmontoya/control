@@ -24,7 +24,7 @@ button:disabled{opacity:.45;cursor:default}
 button:focus-visible,input:focus-visible,.card:focus-visible{outline:3px solid #fff;outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
-<script src="config.js"></script>
+<script src="../comun/config.js"></script>
 </head>
 <body>
 <style>
@@ -56,7 +56,7 @@ h1 em{font-style:normal;color:var(--accent)}
     <label>Contraseña<input id="fPass" type="password" autocomplete="current-password" placeholder="Mínimo 6 caracteres"></label>
     <div class="row"><button id="bAuth">Entrar</button><button id="bGuest" class="ghost">Practicar sin cuenta</button></div>
     <p class="msg" id="authMsg" aria-live="polite"></p>
-    <p class="small" style="margin:0">Sin cuenta puedes practicar, pero tu puntaje no entra en la tabla de récords.</p>
+    <p class="small" style="margin:0">Es la misma cuenta para todos los juegos del sitio. Sin cuenta puedes practicar, pero tu puntaje no entra en la tabla.</p>
   </section>
   <p class="panel" id="noCfg" hidden>La tabla de récords no está configurada todavía (falta llenar <b>config.js</b>). Puedes practicar, pero los puntajes no se guardan.</p>
 </div>
@@ -93,8 +93,8 @@ h1 em{font-style:normal;color:var(--accent)}
       <p class="feedback" id="fb" aria-live="polite"></p>
     </div>
     <aside class="panel">
-      <h2 style="margin:0 0 8px;font-size:20px">Tabla de récords</h2>
-      <p class="small" style="margin:0 0 8px">Puntos acumulados en todos los desafíos.</p>
+      <h2 style="margin:0 0 8px;font-size:20px">Tabla general</h2>
+      <p class="small" style="margin:0 0 8px">Puntos acumulados en todos los juegos. <a href="../" style="color:var(--accent)">Ver en la página de inicio</a></p>
       <ol id="lb" class="lbl"></ol>
       <p class="small" id="lbNote" style="margin:8px 0 0"></p>
     </aside>
@@ -122,6 +122,7 @@ h1 em{font-style:normal;color:var(--accent)}
 </style>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="../comun/cuenta.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
@@ -189,7 +190,7 @@ function cardEl(id,big){const k=CARDS[id],e=document.createElement('div');e.clas
 
 // ---------- configuración ----------
 const CFG=window.PLANS_CONFIG||{};
-const sb=(CFG.SUPABASE_URL&&CFG.SUPABASE_ANON_KEY&&window.supabase)?window.supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_ANON_KEY):null;
+const sb=window.CUENTA?window.CUENTA.sb:null;
 let user=null,guest=false,mode='in';
 const P_OK=100,P_BAD=30;
 function show(v){$('vAuth').hidden=v!=='auth';$('vGame').hidden=v!=='game';$('noCfg').hidden=!!sb||v!=='game'}
@@ -225,7 +226,7 @@ const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i
 const pairsFor=n=>Math.min(6,4+Math.floor((n-1)/3));   // 4 parejas; 5 desde el desafío 4; 6 desde el 7
 function hud(){$('hRound').textContent=G?G.n:'–';$('hScore').textContent=G?G.session:0;$('hTotal').textContent=total==null?'–':total;$('hErr').textContent=G?G.errTot:0}
 function startScreen(sum){stopTimer();const st=$('stage');st.innerHTML='';const d=document.createElement('div');d.className='start';
-  if(sum){const b=document.createElement('div');b.className='big';b.textContent=`+${sum.session} puntos`;
+  if(sum){const b=document.createElement('div');b.className='big';b.textContent=`${sum.session>=0?'+':''}${sum.session} puntos`;
     const p=document.createElement('p');p.style.margin='0';p.textContent=`${sum.n} desafío${sum.n===1?'':'s'} resuelto${sum.n===1?'':'s'}, ${sum.err} error${sum.err===1?'':'es'}.`+(user?' Todo quedó sumado a tu total.':'');d.append(b,p)}
   else{const p=document.createElement('p');p.style.margin='0';p.textContent=`Cada desafío: une los sistemas con sus respuestas. Acierto +${P_OK}, error −${P_BAD}, bono por rapidez. Al resolver uno sale otro, y cada desafío suma a tu total acumulado. Juega hasta que quieras terminar.`;d.append(p)}
   const btn=document.createElement('button');btn.textContent=sum?'Seguir jugando':'Empezar';btn.onclick=newSession;d.append(btn);st.append(d);
@@ -254,13 +255,14 @@ function pickCard(id,e){if(!G||!G.P||G.done.has(id))return;const k=CARDS[id];
     $('fb').textContent='¡Bien! '+CATS[k.cat][0]+'.';if(G.ok===G.per)solved()}
   else{G.err++;G.errTot++;[ep,e].forEach(x=>{x.classList.remove('shake');void x.offsetWidth;x.classList.add('shake')});$('fb').textContent='No es esa. Fíjate dónde están los polos.';hud()}}
 async function solved(){const s=Math.floor((Date.now()-G.t0)/1000),bonus=Math.max(0,15*G.per-2*s);
-  const pts=Math.max(0,G.ok*P_OK-G.err*P_BAD+bonus);G.session+=pts;if(total!=null)total+=pts;
-  $('fb').textContent=`¡Desafío ${G.n} resuelto! +${pts} puntos`+(bonus?` (bono por rapidez: ${bonus})`:'')+'. Sale el siguiente…';hud();G.P=null;
+  const pts=G.ok*P_OK-G.err*P_BAD+bonus;G.session+=pts;if(total!=null)total+=pts;
+  $('fb').textContent=`¡Desafío ${G.n} resuelto! ${pts>=0?'+':''}${pts} puntos`+(bonus?` (bono por rapidez: ${bonus})`:'')+'. Sale el siguiente…';hud();G.P=null;
   if(sb&&user){const {error}=await sb.from('scores').insert({juego:'plans-emparejar',nombre:nameOf(user),puntos:pts,aciertos:G.ok,errores:G.err,segundos:s});
     if(error)$('fb').textContent='No se pudo guardar este desafío: '+error.message;else loadBoard()}
   try{localStorage.setItem('plans-emp-local',+(localStorage.getItem('plans-emp-local')||0)+pts)}catch(e){}
   setTimeout(()=>{if(G&&!G.P)nextChallenge()},1100)}
-function endSession(){if(!G)return;const sum={session:G.session,n:G.n-(G.P?1:0),err:G.errTot};G=null;startScreen(sum);hud();loadBoard()}
+function endSession(){if(!G)return;
+  if(G.P&&G.err){const pen=-G.err*P_BAD;G.session+=pen;if(total!=null)total+=pen;if(sb&&user)sb.from('scores').insert({juego:'plans-emparejar',nombre:nameOf(user),puntos:pen,aciertos:0,errores:G.err,segundos:0}).then(()=>loadBoard())}const sum={session:G.session,n:G.n-(G.P?1:0),err:G.errTot};G=null;startScreen(sum);hud();loadBoard()}
 
 // ---------- tabla de récords: puntos acumulados ----------
 async function loadBoard(){const ol=$('lb');ol.innerHTML='';

@@ -1,0 +1,91 @@
+// Cuenta única para todos los juegos (Supabase Auth) y registro de puntos.
+// Requiere cargar antes comun/config.js y la librería supabase-js.
+(function () {
+  const C = window.PLANS_CONFIG || {};
+  const sb = (C.SUPABASE_URL && C.SUPABASE_ANON_KEY && window.supabase)
+    ? window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY) : null;
+  let user = null;
+  const fns = [];
+  const emit = () => fns.forEach(f => { try { f(user) } catch (e) { } });
+  const ready = sb
+    ? sb.auth.getSession().then(({ data }) => { user = data.session ? data.session.user : null; emit(); return user })
+      .catch(() => null)
+    : Promise.resolve(null);
+  if (sb) sb.auth.onAuthStateChange((_e, s) => {
+    const u = s ? s.user : null;
+    if ((u && u.id) !== (user && user.id)) { user = u; emit() }
+  });
+  const nombre = u => String((u && u.user_metadata && u.user_metadata.nombre) || (u && u.email) || 'Estudiante').slice(0, 40);
+
+  async function miTotal() {
+    if (!sb || !user) return null;
+    const { data } = await sb.from('ranking').select('total,desafios').eq('user_id', user.id).maybeSingle();
+    return data ? data.total : 0;
+  }
+  // Total y puesto en la tabla general (1 = primer lugar).
+  async function miPuesto() {
+    const total = await miTotal();
+    if (total == null) return null;
+    const { count } = await sb.from('ranking').select('user_id', { count: 'exact', head: true }).gt('total', total);
+    return { total, puesto: (count || 0) + 1 };
+  }
+
+  // Barra pequeña arriba de cada juego: quién juega y su total.
+  function barra(home) {
+    const b = document.createElement('div');
+    b.setAttribute('role', 'status');
+    b.style.cssText = 'position:sticky;top:0;z-index:50;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:space-between;' +
+      'padding:6px max(3vw,12px);background:#1d2327;color:#f4f7f5;font:600 14px/1.4 Archivo,system-ui,sans-serif';
+    const t = document.createElement('span');
+    const a = document.createElement('a');
+    a.href = home || '../';
+    a.style.cssText = 'color:#ffcc4d;text-decoration:none';
+    b.append(t, a);
+    document.body.prepend(b);
+    const pintar = async () => {
+      if (!sb) { t.textContent = 'Tabla de récords no configurada: los puntos no se guardan.'; a.textContent = 'Inicio'; return }
+      if (!user) { t.textContent = 'Sin sesión: juegas en modo práctica y no sumas puntos.'; a.textContent = 'Iniciar sesión o registrarme'; return }
+      t.textContent = 'Jugando como ' + nombre(user);
+      a.textContent = 'Tabla general';
+      const r = await miPuesto();
+      if (r && user) t.textContent = 'Jugando como ' + nombre(user) + ' · ' + r.total + ' puntos · puesto ' + r.puesto + ' en la tabla general';
+    };
+    fns.push(pintar);
+    ready.then(pintar);
+    window.__barra = { refrescar: pintar };
+    return window.__barra;
+  }
+
+  async function guardar(juego, puntos, extra) {
+    extra = extra || {};
+    if (!sb || !user) return { ok: false, motivo: 'sin-sesion' };
+    puntos = Math.max(-1000, Math.min(1000, Math.round(puntos)));   // los errores se guardan en negativo
+    if (!puntos) return { ok: false, motivo: 'cero' };
+    const { error } = await sb.from('scores').insert({
+      juego, nombre: nombre(user), puntos,
+      aciertos: Math.min(10, extra.aciertos || 0), errores: extra.errores || 0, segundos: extra.segundos || 0
+    });
+    return { ok: !error, error };
+  }
+
+  // Evita sumar dos veces el mismo logro el mismo día (por cuenta y navegador).
+  function unaVezHoy(clave) {
+    if (!user) return false;
+    const d = new Date(), hoy = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+    const k = 'pts:' + user.id + ':' + clave + ':' + hoy;
+    try { if (localStorage.getItem(k)) return false; localStorage.setItem(k, '1') } catch (e) { }
+    return true;
+  }
+
+  // Da puntos por un logro de una sola vez al día y devuelve el texto para mostrar.
+  async function premiar(juego, clave, puntos, extra) {
+    if (!sb) return '';
+    if (!user) return 'Inicia sesión en la página de inicio para sumar estos puntos a tu cuenta.';
+    if (!unaVezHoy(juego + ':' + clave)) return 'Ya sumaste los puntos de este reto hoy; vuelve mañana o prueba otro.';
+    const r = await guardar(juego, puntos, extra);
+    if (window.__barra) window.__barra.refrescar();
+    return r.ok ? '+' + Math.round(puntos) + ' puntos para tu cuenta.' : 'No se pudieron guardar los puntos.';
+  }
+
+  window.CUENTA = { sb, ready, user: () => user, nombre, onUser: f => fns.push(f), guardar, barra, miTotal, miPuesto, premiar };
+})();

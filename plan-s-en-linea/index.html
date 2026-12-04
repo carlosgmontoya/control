@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plan S en línea</title>
+<script src="../comun/config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="../comun/cuenta.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Source+Serif+4:ital,wght@1,500&display=swap" rel="stylesheet">
 <style>
@@ -46,7 +49,7 @@ h1 em{font-style:normal;color:var(--accent)}
   <p class="sub">Un jugador lanza un sistema (sus polos en el plano s) y los siguientes, en orden, responden con la curva al escalón que le corresponde. Gana quien se quede primero sin cartas. De 2 a 4 jugadores, cada uno en su dispositivo.</p>
 
   <section id="vLobby" class="lobby">
-    <div id="noRoom" class="warn" hidden>No hay conexión con la sala de juego en esta vista. Abre la página desde claude.ai con tu cuenta para jugar en línea.</div>
+    <div id="noRoom" class="warn" hidden>No se pudo conectar con el servicio de tiempo real. Revisa tu conexión a internet o que esté configurado emparejar/config.js.</div>
     <label>Tu nombre<input id="name" maxlength="16" autocomplete="nickname" placeholder="Ej. Ana"></label>
     <div class="row"><button id="create">Crear mesa</button></div>
     <div class="row">
@@ -185,11 +188,33 @@ function cardEl(id,big){const k=CARDS[id],e=document.createElement('div');e.clas
   e.innerHTML=memo[id];return e}
 
 // ---------- red ----------
-let room=null,rm=null,me=null,myName='',code='',isHost=false,hostPeer=null,S=null,sel=null,beat=null;
 const rnd=n=>{const a='abcdefghjkmnpqrstuvwxyz23456789';let s='';for(let i=0;i<n;i++)s+=a[Math.floor(Math.random()*a.length)];return s};
+const saved=new Set();
+let room=null,rm=null,me=null,myName='',code='',isHost=false,hostPeer=null,S=null,sel=null,beat=null;
 function show(v){['vLobby','vWait'].forEach(x=>$(x).hidden=x!==v);$('vGame').hidden=v!=='vGame';document.querySelector('.wrap').hidden=v==='vGame'}
 try{myName=localStorage.getItem('plans-name')||''}catch(e){}$('name').value=myName;
-(async()=>{room=(typeof claude!=='undefined'&&claude.use)?await claude.use('room'):null;if(!room){$('noRoom').hidden=false;$('create').disabled=$('join').disabled=true}})();
+// Sala en tiempo real sobre Supabase Realtime (broadcast + presence), con la misma interfaz que usa el juego.
+const CFG=window.PLANS_CONFIG||{};
+const SB=window.CUENTA?window.CUENTA.sb:null;
+const MY=rnd(12),T0=Date.now();
+room=SB?{join:name=>new Promise((resolve,reject)=>{
+  const ch=SB.channel(name,{config:{broadcast:{self:false,ack:false},presence:{key:MY}}});
+  const peerFns=[],prev=new Set();let me={};
+  const list=()=>{const st=ch.presenceState(),out=[];for(const [k,arr] of Object.entries(st)){const m=arr[arr.length-1]||{};out.push({peer:k,presence:m,sameTab:k===MY,kind:'viewer'})}
+    return out.sort((a,b)=>(a.presence.t||0)-(b.presence.t||0))};
+  ch.on('presence',{event:'sync'},()=>{const ps=list(),joined=ps.filter(p=>!prev.has(p.peer));prev.clear();ps.forEach(p=>prev.add(p.peer));peerFns.forEach(f=>f({peers:ps,joined}))});
+  const api={peers:list,
+    on:(topic,fn)=>{ch.on('broadcast',{event:topic},({payload})=>{if(payload&&typeof payload.from==='string')fn({peer:payload.from,data:payload.d})});return()=>{}},
+    emit:(topic,d)=>ch.send({type:'broadcast',event:topic,payload:{from:MY,d}}),
+    presence:async o=>{me={...me,...o,t:T0};await ch.track(me)},
+    onPeers:fn=>{peerFns.push(fn);setTimeout(()=>fn({peers:list(),joined:list()}),0);return()=>{}},
+    leave:async()=>{await SB.removeChannel(ch)}};
+  // los listeners de broadcast se registran antes de suscribirse: el juego llama on() justo después de join(),
+  // así que se resuelve en el siguiente ciclo y la suscripción espera a ese momento.
+  setTimeout(()=>ch.subscribe(st=>{if(st==='SUBSCRIBED')resolve(api);else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT')reject(new Error(st))}),0);
+})}:null;
+if(window.CUENTA){CUENTA.barra('../');CUENTA.ready.then(u=>{if(u&&!$('name').value)$('name').value=CUENTA.nombre(u).slice(0,16)})}
+if(!room){$('noRoom').hidden=false;$('create').disabled=$('join').disabled=true}
 function needName(){myName=$('name').value.trim().slice(0,16);if(!myName){$('name').focus();$('name').placeholder='Escribe tu nombre';return false}
   try{localStorage.setItem('plans-name',myName)}catch(e){}return true}
 async function enter(cd,host){
@@ -203,7 +228,7 @@ async function enter(cd,host){
   await rm.presence({name:myName,host:isHost});
   $('codeOut').textContent=code;show('vWait');renderWait();
   if(!isHost)rm.emit('hello',{}).catch(()=>{});
-  if(isHost){clearInterval(beat);beat=setInterval(()=>{if(S)send()},4000)}
+  if(isHost){clearInterval(beat);beat=setInterval(()=>{if(S)send()},10000)}
 }
 function alertBox(t){$('waitNote').textContent=t}
 $('create').onclick=()=>enter(rnd(4),true);
@@ -226,7 +251,7 @@ function deal(){const ps=players().slice(0,4);if(ps.length<2)return;
   const deck=Object.keys(CARDS);for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}
   const seats=ps.map(p=>({peer:p.peer,name:p.presence.name.slice(0,16)})),hands={};seats.forEach(s=>hands[s.peer]=[]);
   deck.forEach((id,i)=>hands[seats[i%seats.length].peer].push(id));
-  S={g:rnd(6),v:(S?.v||0)+1,phase:'play',seats,hands,L:Math.floor(Math.random()*seats.length),stage:'launch',card:null,R:null,log:[],reveal:'',winner:null};
+  S={g:rnd(6),v:(S?.v||0)+1,phase:'play',pts:{},seats,hands,L:Math.floor(Math.random()*seats.length),stage:'launch',card:null,R:null,log:[],reveal:'',winner:null};
   log('Cartas repartidas. ¡A jugar!');send()}
 $('deal').onclick=()=>{if(isHost)deal()};$('again').onclick=()=>{if(isHost)deal()};
 function next(i){return (i+1)%S.seats.length}
@@ -239,9 +264,9 @@ function hostMove(peer,mv){if(!S||S.phase!=='play'||!mv)return;const n=S.seats.l
   if(mv.t==='launch'&&S.stage==='launch'&&hand.includes(mv.card)&&mv.card[0]==='P'){hand.splice(hand.indexOf(mv.card),1);S.card=mv.card;S.stage='respond';S.R=next(iL);S.reveal='';log(`${who} lanzó un sistema.`)}
   else if(mv.t==='answer'&&(S.stage==='respond'||S.stage==='own')&&hand.includes(mv.card)&&mv.card[0]==='R'){
     if(CARDS[mv.card].cat===CARDS[S.card].cat){hand.splice(hand.indexOf(mv.card),1);const cat=CATS[CARDS[S.card].cat][0];
-      S.reveal=`✔ ${who} acertó: ${cat}`;log(`${who} respondió bien (${cat}).`);S.card=null;S.L=S.seats.findIndex(s=>s.peer===actor);S.stage='launch';
-      const w=[launcher,actor].find(p=>S.hands[p].length===0);if(w){S.phase='end';S.winner=w;log(`¡${nameOf(w)} se quedó sin cartas y gana!`)}}
-    else{log(`${who} se equivocó: su carta regresa a la mano.`);advance()}}
+      S.reveal=`✔ ${who} acertó: ${cat}`;S.pts[actor]=(S.pts[actor]||0)+20;log(`${who} respondió bien (${cat}).`);S.card=null;S.L=S.seats.findIndex(s=>s.peer===actor);S.stage='launch';
+      const w=[launcher,actor].find(p=>S.hands[p].length===0);if(w){S.phase='end';S.winner=w;S.pts[w]=(S.pts[w]||0)+100;log(`¡${nameOf(w)} se quedó sin cartas y gana!`)}}
+    else{S.pts[actor]=(S.pts[actor]||0)-10;log(`${who} se equivocó (−10): su carta regresa a la mano.`);advance()}}
   else if(mv.t==='pass'){if(S.stage==='launch'&&hand.some(x=>x[0]==='P')&&!forced)return;if(S.stage!=='launch')log(S.stage==='respond'?`${who} pasa.`:`${who} no tiene la respuesta de su propio sistema.`);advance()}
   else return;send()}
 function act(mv){if(isHost)hostMove(me,mv);else rm?.emit('move',mv).catch(()=>{})}
@@ -254,7 +279,8 @@ function render(){if(!S||S.phase==='lobby'){return}show('vGame');
     sm.textContent=`${S.hands[s.peer].length} cartas`+(i===S.L&&S.phase==='play'?' · lanza':'')+(s.peer===S.winner?' · ganador':'');d.append(b,sm);$('seats').appendChild(d)});
   const ctr=$('center');ctr.innerHTML='';if(S.card)ctr.appendChild(cardEl(S.card,true));else{const sl=document.createElement('div');sl.className='slot';sl.textContent='Aquí va el sistema lanzado';ctr.appendChild(sl)}
   const actor=S.seats[actorI],mine=actor&&actor.peer===me;let st,hint='';
-  if(S.phase==='end')st=S.winner===me?'¡Ganaste! Te quedaste sin cartas.':`Ganó ${nameOf(S.winner)}.`;
+  if(S.phase==='end'){st=S.winner===me?'¡Ganaste! Te quedaste sin cartas.':`Ganó ${nameOf(S.winner)}.`;const mp=(S.pts&&S.pts[me])||0;if(iMe>=0)st+=` Tu resultado: ${mp>=0?'+':''}${mp} puntos (+20 por acierto, −10 por error${S.winner===me?', +100 por ganar':''}).`;
+    if(iMe>=0&&mp&&!saved.has(S.g)&&window.CUENTA){saved.add(S.g);CUENTA.guardar('plans-en-linea',mp,{aciertos:Math.min(10,Math.max(0,Math.floor(mp/20)))}).then(r=>{const t=$('reveal');t.textContent=r.ok?`${mp>=0?'+':''}${mp} puntos guardados en tu cuenta.`:(r.motivo==='sin-sesion'?'Inicia sesión en la página de inicio para que tus puntos cuenten.':'No se pudieron guardar los puntos.');if(window.__barra)window.__barra.refrescar()})}}
   else if(S.stage==='launch')st=mine?'Te toca lanzar un sistema.':`${actor.name} va a lanzar un sistema.`;
   else if(S.stage==='respond')st=mine?'Te toca responder: ¿qué respuesta tiene este sistema?':`Responde ${actor.name}.`;
   else st=mine?'Nadie respondió. Si tienes la respuesta de tu sistema, bájala; si no, pasa.':`${actor.name} decide sobre su propio sistema.`;

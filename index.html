@@ -5,33 +5,129 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Juegos de control automático</title>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="comun/config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="comun/cuenta.js"></script>
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fbfbf8,#14171a);--card:light-dark(#fff,#1b1f23);--ink:light-dark(#1d2327,#e7ecef);--mute:light-dark(#5b666e,#9aa6ae);--line:light-dark(#cfd6db,#38414a);--acc:light-dark(#c8102e,#ff5a6e)}
-*{box-sizing:border-box}
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf8,#14171a);--card:light-dark(#fff,#1b1f23);--ink:light-dark(#1d2327,#e7ecef);--mute:light-dark(#5b666e,#9aa6ae);--line:light-dark(#cfd6db,#38414a);--acc:light-dark(#c8102e,#ff5a6e);--hi:light-dark(#fff6d6,#3a3214)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif}
-main{max-width:900px;margin:0 auto;padding:clamp(24px,5vw,56px) 18px}
+main{max-width:1100px;margin:0 auto;padding:clamp(24px,5vw,56px) 18px}
 h1{font-size:clamp(32px,5vw,46px);line-height:1.05;margin:0 0 8px}
+h2{font-size:22px;margin:0 0 10px}
 p.lead{color:var(--mute);margin:0 0 28px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
-a.g{display:block;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:18px;color:inherit;text-decoration:none}
+.cols{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:820px){.cols{grid-template-columns:minmax(0,1fr)}}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+a.g{display:block;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:16px;color:inherit;text-decoration:none}
 a.g:hover,a.g:focus-visible{border-color:var(--acc)}
-a.g h2{margin:0 0 6px;font-size:20px}
+a.g h3{margin:0 0 6px;font-size:19px}
 a.g p{margin:0;color:var(--mute);font-size:15px}
+.box{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:16px}
+.tabs{display:flex;gap:6px;margin-bottom:10px}
+button{font:600 15px Archivo,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.go{background:var(--acc);border-color:var(--acc);color:#fff}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+label{display:grid;gap:4px;font-weight:600;margin-bottom:10px}
+input{font:16px Archivo,system-ui,sans-serif;min-height:44px;border-radius:10px;border:1.5px solid var(--line);padding:0 12px;background:var(--bg);color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.msg{min-height:1.4em;margin:8px 0 0;font-weight:600}
+.bad{color:var(--acc)}
+.small{color:var(--mute);font-size:14px}
+ol.rk{margin:0;padding-left:28px}
+ol.rk li{padding:5px 0;border-bottom:1px solid var(--line)}
+ol.rk li.me{background:var(--hi);font-weight:700}
+.pts{float:right;font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;font-size:15px}
+td{padding:5px 0;border-bottom:1px solid var(--line)}
+td:last-child{text-align:right;font-variant-numeric:tabular-nums}
 footer{margin-top:32px;color:var(--mute);font-size:14px}
 </style>
 </head>
 <body>
 <main>
   <h1>Juegos de control automático</h1>
-  <p class="lead">Material didáctico de la Escuela de Electrónica, Universidad Don Bosco.</p>
-  <div class="grid">
-    <a class="g" href="realimentacion/"><h2>Ponle la realimentación</h2><p>Dibuja la rama de realimentación en diagramas con los módulos del laboratorio: PT2, tanque con sensor de presión y motor en cascada.</p></a>
-    <a class="g" href="nivel/"><h2>Cierra el lazo de nivel</h2><p>Cablea la realimentación sobre el esquema real del sistema de control de nivel.</p></a>
-    <a class="g" href="emparejar/"><h2>Plan S: empareja</h2><p>Une sistemas (polos y G(s)) con su respuesta al escalón en desafíos continuos y compite por el mayor puntaje acumulado.</p></a>
-    <a class="g" href="plan-s-en-linea/"><h2>Plan S en línea</h2><p>Juego de cartas multijugador: identifica la respuesta al escalón a partir de los polos. Requiere servicio de tiempo real (ver README).</p></a>
-    <a class="g" href="cartas/PlanS_Principiante_cartas.pdf"><h2>Cartas Plan S (PDF)</h2><p>Mazo Principiante para imprimir en tamaño carta, al 100 %.</p></a>
+  <p class="lead">Material didáctico de la Escuela de Electrónica, Universidad Don Bosco. Con una sola cuenta, los puntos de todos los juegos suman a la tabla general.</p>
+  <div class="cols">
+    <section>
+      <div class="grid">
+        <a class="g" href="emparejar/"><h3>Plan S: empareja</h3><p>Une sistemas (polos y G(s)) con su respuesta al escalón en desafíos continuos.</p></a>
+        <a class="g" href="plan-s-en-linea/"><h3>Plan S en línea</h3><p>Juego de cartas multijugador de 2 a 4 personas, cada una en su dispositivo.</p></a>
+        <a class="g" href="realimentacion/"><h3>Ponle la realimentación</h3><p>Dibuja la realimentación en diagramas con los módulos del laboratorio.</p></a>
+        <a class="g" href="nivel/"><h3>Cierra el lazo</h3><p>Cablea la realimentación sobre esquemas del laboratorio: nivel, velocidad, posición y Elemento PT2.</p></a>
+        <a class="g" href="cartas/PlanS_Principiante_cartas.pdf"><h3>Cartas Plan S (PDF)</h3><p>Mazo Principiante para imprimir en tamaño carta, al 100 %.</p></a>
+      </div>
+    </section>
+    <aside>
+      <div class="box" id="acc">
+        <div id="out">
+          <h2>Tu cuenta</h2>
+          <div class="tabs" role="group" aria-label="Acceso"><button id="tIn" aria-pressed="true">Iniciar sesión</button><button id="tUp" aria-pressed="false">Registrarme</button></div>
+          <label id="lName" hidden>Nombre para la tabla<input id="fName" maxlength="40" autocomplete="name" placeholder="Ej. Ana López"></label>
+          <label>Correo<input id="fMail" type="email" autocomplete="email"></label>
+          <label>Contraseña<input id="fPass" type="password" autocomplete="current-password" placeholder="Mínimo 6 caracteres"></label>
+          <button id="bAuth" class="go">Entrar</button>
+          <p class="msg" id="aMsg" aria-live="polite"></p>
+          <p class="small" style="margin:6px 0 0">Te registras una sola vez; la sesión queda abierta en todos los juegos de este sitio.</p>
+        </div>
+        <div id="in" hidden>
+          <h2 id="hello"></h2>
+          <p style="margin:0 0 8px"><b id="myTot">–</b> puntos acumulados · <span id="myPos"></span></p>
+          <table id="byGame" aria-label="Tus puntos por juego"></table>
+          <p style="margin:12px 0 0"><button id="bOut">Cerrar sesión</button></p>
+        </div>
+        <p class="small" id="noCfg" hidden>La tabla de récords no está configurada (falta comun/config.js). Los juegos funcionan en modo práctica.</p>
+      </div>
+      <div class="box">
+        <h2>Tabla general</h2>
+        <ol class="rk" id="rk"></ol>
+        <p class="small" id="rkNote" style="margin:8px 0 0"></p>
+      </div>
+    </aside>
   </div>
   <footer>Oscar Wenceslao Rivas y Néstor Lozano</footer>
 </main>
+<script>
+{
+const $=id=>document.getElementById(id),C=window.CUENTA,sb=C&&C.sb;
+const JUEGOS={'plans-emparejar':'Plan S: empareja','plans-en-linea':'Plan S en línea','realimentacion':'Ponle la realimentación','nivel':'Cierra el lazo'};
+let mode='in';
+function setMode(m){mode=m;$('tIn').setAttribute('aria-pressed',m==='in');$('tUp').setAttribute('aria-pressed',m==='up');$('lName').hidden=m!=='up';$('bAuth').textContent=m==='in'?'Entrar':'Crear cuenta';$('aMsg').textContent=''}
+$('tIn').onclick=()=>setMode('in');$('tUp').onclick=()=>setMode('up');
+function msg(t,bad){$('aMsg').textContent=t;$('aMsg').className='msg'+(bad?' bad':'')}
+function trad(m=''){if(/Invalid login/i.test(m))return 'Correo o contraseña incorrectos.';if(/already registered/i.test(m))return 'Ese correo ya tiene cuenta: inicia sesión.';
+  if(/Email not confirmed/i.test(m))return 'Falta confirmar tu correo.';if(/rate limit/i.test(m))return 'Demasiados intentos; espera un momento.';return 'No se pudo: '+m}
+$('bAuth').onclick=async()=>{const email=$('fMail').value.trim(),password=$('fPass').value,nombre=$('fName').value.trim();
+  if(!email||password.length<6)return msg('Escribe tu correo y una contraseña de al menos 6 caracteres.',true);
+  if(mode==='up'&&!nombre)return msg('Escribe el nombre que aparecerá en la tabla.',true);
+  $('bAuth').disabled=true;msg('Un momento…');
+  try{const r=mode==='up'?await sb.auth.signUp({email,password,options:{data:{nombre}}}):await sb.auth.signInWithPassword({email,password});
+    if(r.error)throw r.error;if(mode==='up'&&!r.data.session){msg('Cuenta creada. Confirma tu correo y luego inicia sesión.');setMode('in')}else msg('')}
+  catch(e){msg(trad(e.message),true)}finally{$('bAuth').disabled=false}};
+$('bOut').onclick=()=>sb.auth.signOut();
+async function pintar(u){
+  $('out').hidden=!!u||!sb;$('in').hidden=!u;$('noCfg').hidden=!!sb;
+  await ranking(u);
+  if(!u)return;
+  $('hello').textContent='Hola, '+C.nombre(u);
+  const {data:rows}=await sb.from('ranking_juego').select('juego,total,desafios').eq('user_id',u.id);
+  const t=$('byGame');t.innerHTML='';const {data:me}=await sb.from('ranking').select('total').eq('user_id',u.id).maybeSingle();const tot=me?me.total:0;$('myTot').textContent=tot;
+  Object.entries(JUEGOS).forEach(([k,n])=>{const r=(rows||[]).find(x=>x.juego===k);const tr=document.createElement('tr');const a=document.createElement('td'),b=document.createElement('td');
+    a.textContent=n;b.textContent=r?r.total:0;tr.append(a,b);t.append(tr)});
+  const {count}=await sb.from('ranking').select('user_id',{count:'exact',head:true}).gt('total',tot);
+  $('myPos').textContent=tot?`puesto ${(count||0)+1}`:'aún sin puntos';
+}
+async function ranking(u){const ol=$('rk');ol.innerHTML='';
+  if(!sb){$('rkNote').textContent='No configurada.';return}
+  if(!u){$('rkNote').textContent='Inicia sesión para ver la tabla general.';return}
+  const {data,error}=await sb.from('ranking').select('user_id,nombre,total').order('total',{ascending:false}).limit(20);
+  if(error){$('rkNote').textContent='No se pudo cargar la tabla.';return}
+  data.forEach(r=>{const li=document.createElement('li');if(r.user_id===u.id)li.className='me';const n=document.createElement('span');n.textContent=r.nombre;
+    const p=document.createElement('span');p.className='pts';p.textContent=r.total;li.append(n,p);ol.append(li)});
+  $('rkNote').textContent=data.length?'Suma de puntos en todos los juegos.':'Todavía no hay puntajes.'}
+if(C){C.onUser(pintar);C.ready.then(pintar)}else pintar(null);
+}
+</script>
 </body>
 </html>

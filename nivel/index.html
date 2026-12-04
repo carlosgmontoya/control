@@ -3,44 +3,58 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Realimentación: control de nivel</title>
+<title>Cierra el lazo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
 /* VOICE: práctica de laboratorio convertida en juego; directo y claro.
-   IDEA: el tablero de módulos del laboratorio; se cablea con un "cable banana" como en la mesa real.
-   PICTURE: el esquema del sistema de nivel a todo lo ancho, con los puntos rojos numerados como bornes.
+   IDEA: la mesa de módulos del laboratorio; se cablea con un "cable banana" como en la mesa real.
+   PICTURE: el esquema del sistema a todo lo ancho, con los bornes numerados en rojo.
    COLOUR and TYPE: blanco del esquema, tinta grafito, cable rojo carmín; Archivo.
-   LAYOUT: título, controles en una fila, el esquema grande, resultado debajo. */
+   LAYOUT: título, marcador y controles, el esquema grande, resultado debajo. */
 :root{color-scheme:light dark;--bg:light-dark(#fbfbf8,#14171a);--paper:light-dark(#ffffff,#1b1f23);--ink:light-dark(#1d2327,#e7ecef);--mute:light-dark(#5b666e,#9aa6ae);--tail:light-dark(#c8102e,#ff5a6e);--ok:light-dark(#1b7f4b,#4cd38c);--warn:light-dark(#b25e00,#ffb45a);--line:light-dark(#cfd6db,#38414a);--port:#1565c0}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
 .band{padding:clamp(20px,3.5vw,48px) max(4vw,16px);max-width:1240px;margin:0 auto}
 button{font:600 15px Archivo,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer}
 button:focus-visible{outline:3px solid var(--tail);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
+<script src="../comun/config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="../comun/cuenta.js"></script>
 </head>
 <body>
 <style>
 h1{font-size:clamp(30px,4.5vw,46px);line-height:1.05;margin:0 0 8px;font-weight:800;text-wrap:balance}
 h1 em{font-style:normal;color:var(--tail)}
-.lead{margin:0 0 18px;color:var(--mute);max-width:74ch}
+.lead{margin:0 0 14px;color:var(--mute);max-width:78ch}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
 .tog{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 6px;cursor:pointer;user-select:none}
 .tog input{width:20px;height:20px;accent-color:var(--tail)}
 .go{background:var(--tail);border-color:var(--tail);color:#fff}
 .sp{flex:1}
+.hud{display:flex;flex-wrap:wrap;gap:8px 14px;margin-bottom:12px}
+.hud div{background:var(--paper);border:1.5px solid var(--line);border-radius:12px;padding:4px 14px}
+.hud b{font-size:22px;display:block;line-height:1.15;font-variant-numeric:tabular-nums}
+.hud span{font-size:13px;color:var(--mute)}
 </style>
 <header class="band" style="padding-bottom:0">
-  <h1>Cierra el lazo de <em>nivel</em></h1>
-  <p class="lead">El sistema del laboratorio está armado, pero le falta la realimentación. Haz clic en un punto rojo y arrastra: el cable sigue al mouse y se conecta al soltarlo sobre otro punto (también funciona clic en un punto y clic en otro). Cualquier punto puede ser inicio o fin. Toca un cable para quitarlo.</p>
+  <h1>Cierra el <em>lazo</em></h1>
+  <p class="lead">Cada desafío es un sistema del laboratorio armado, pero sin realimentación. Haz clic en un borne rojo y arrastra el cable hasta otro (o clic en uno y clic en otro). Al resolverlo sale otro sistema, con los bornes numerados de nuevo. Cada acierto suma y cada revisión equivocada resta. Toca un cable para quitarlo.</p>
+  <div class="hud" aria-live="polite">
+    <div><b id="hN">1</b><span>Desafío</span></div>
+    <div><b id="hPts">0</b><span>Puntos de esta sesión</span></div>
+    <div><b id="hErr">0</b><span>Errores</span></div>
+  </div>
   <div class="bar">
-    <label class="tog"><input type="checkbox" id="blind"> Ojos vendados</label>
+    <label class="tog"><input type="checkbox" id="blind"> Ojos vendados (+50 %)</label>
     <span class="sp"></span>
     <button id="reset">Quitar cables</button>
     <button id="sol">Ver solución</button>
+    <button id="next" hidden>Siguiente desafío</button>
     <button id="chk" class="go">Revisar</button>
   </div>
 </header>
@@ -54,10 +68,11 @@ h1 em{font-style:normal;color:var(--tail)}
 .blind~.cover{opacity:1}
 .toast{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:#1d2327;color:#fff;padding:8px 14px;border-radius:10px;font-size:14px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90%;text-align:center}
 .toast.on{opacity:1}
+.dot{fill:#d32f2f}
+.num{fill:#c62828;font:800 17px Archivo,sans-serif;paint-order:stroke;stroke:#fff;stroke-width:4px;pointer-events:none}
 .pt{fill:transparent;stroke:transparent;stroke-width:2.5}
 .pt.cand{stroke:var(--port);stroke-dasharray:3 2}
-.pt.hot{stroke:var(--tail);stroke-width:3.5;stroke-dasharray:none;fill:rgba(200,16,46,.15)}
-.pt.on{stroke:#c8102e;stroke-width:2}
+.pt.hot{stroke:#c8102e;stroke-width:3.5;stroke-dasharray:none;fill:rgba(200,16,46,.15)}
 .cable{stroke:#c8102e;stroke-width:4;fill:none;stroke-linecap:round;opacity:.9}
 .chit{stroke:transparent;stroke-width:20;fill:none;cursor:pointer}
 .chit:hover+.cable{stroke-width:6}
@@ -67,8 +82,8 @@ h1 em{font-style:normal;color:var(--tail)}
 </style>
 <main class="band" style="padding-top:0">
   <div class="board">
-    <svg id="svg" viewBox="0 0 952 534" aria-label="Esquema del sistema de control de nivel con puntos de conexión numerados">
-      <image id="bgimg" href="sistema.jpg" x="0" y="0" width="952" height="534"/>
+    <svg id="svg" viewBox="0 0 952 534" aria-label="Esquema del sistema con bornes numerados">
+      <image id="bgimg" href="esq_nivel.png" x="0" y="0" width="952" height="534"/>
       <g id="ghosts"></g><g id="wires"></g><path id="preview" d=""/><g id="ports"></g>
     </svg>
     <div class="cover">Con los ojos vendados… suelta donde creas que va.</div>
@@ -81,7 +96,7 @@ h1 em{font-style:normal;color:var(--tail)}
 @media(max-width:700px){.res{grid-template-columns:minmax(0,1fr)}}
 .card{background:var(--paper);border:1.5px solid var(--line);border-radius:14px;padding:16px 18px}
 .card h2{font-size:19px;margin:0 0 6px}
-.big{font-size:clamp(34px,6vw,52px);font-weight:800;line-height:1}
+.big{font-size:clamp(30px,5vw,44px);font-weight:800;line-height:1}
 .msg{margin:6px 0 0;padding-left:20px}
 .msg li{margin:4px 0}
 .good{color:var(--ok)}.meh{color:var(--warn)}.bad{color:var(--tail)}
@@ -93,12 +108,11 @@ h1 em{font-style:normal;color:var(--tail)}
       <h2>Resultado</h2>
       <div class="big" id="score">—</div>
       <ul class="msg" id="msg"><li>Conecta la realimentación y presiona Revisar.</li></ul>
-      <p class="note" id="best"></p>
     </div>
     <div class="card">
-      <h2>El sistema</h2>
-      <p class="note" style="margin-top:0">Control de nivel de un tanque: el voltaje de referencia (W%) entra al controlador PID, que mueve la bomba a través del amplificador de potencia. El convertidor P/V mide la presión en el fondo del tanque, proporcional al nivel.</p>
-      <p class="note" id="why" hidden>La medición del convertidor P/V (punto 7) entra por la entrada − del comparador del PID (punto 3). Así el error es e = W − medición: realimentación negativa.</p>
+      <h2 id="sysName"></h2>
+      <p class="note" id="sysText" style="margin-top:0"></p>
+      <p class="note" id="why" hidden></p>
     </div>
   </div>
 </section>
@@ -107,35 +121,75 @@ h1 em{font-style:normal;color:var(--tail)}
 {
 const NS='http://www.w3.org/2000/svg',$=id=>document.getElementById(id);
 const svg=$('svg'),wiresG=$('wires'),portsG=$('ports'),ghosts=$('ghosts'),prev=$('preview');
-// puntos rojos del esquema (coordenadas de la imagen, 952 × 534)
-const PTS={1:[352,393],2:[351,409],3:[351,434],4:[507,416],5:[564,450],6:[650,418],7:[701,200]};
-const ANSWER=[3,7];
-const WHAT={1:'la entrada + (superior) del comparador del PID',2:'la entrada + (central) del comparador del PID, por donde entra la referencia',3:'la entrada − del comparador del PID',
-  4:'la salida del controlador PID',5:'la línea de 0 V del amplificador',6:'la salida del amplificador de potencia hacia la bomba',7:'la salida del convertidor P/V (la medición del nivel)'};
-let wires=[],draw=null,blind=false,checked=false,toastT;
+const OK=150,BAD=20;
+// Bornes comunes del rack (fuente, referencia, PID, amplificador): coordenadas del esquema (952 × 534)
+const RACK={
+  p1:[352,393,'la entrada + (superior) del comparador del PID',[-24,4]],
+  p2:[351,409,'la entrada + (central) del comparador del PID, por donde entra la referencia',[-24,8]],
+  p3:[351,434,'la entrada − del comparador del PID',[-24,14]],
+  pOut:[507,416,'la salida del controlador PID',[-6,-12]],
+  a0:[564,450,'la línea de 0 V del amplificador',[-6,26]],
+  aOut:[650,418,'la salida del amplificador de potencia (va al actuador)',[2,-12]]};
+const SYS=[
+ {id:'nivel',name:'Nivel de tanque',img:'esq_nivel.png',vb:'0 0 952 534',sensor:'pv',
+  text:'El voltaje de referencia (W%) entra al controlador PID, que mueve la bomba a través del amplificador. El convertidor P/V mide la presión en el fondo del tanque, proporcional al nivel.',
+  why:'La salida del convertidor P/V (la medición del nivel) entra por la entrada − del comparador del PID: e = W − medición.',
+  pts:{pv:[701,200,'la salida del convertidor P/V (la medición del nivel)',[-24,6]]}},
+ {id:'velocidad',name:'Velocidad del motor',img:'esq_velocidad.png',vb:'0 200 952 334',sensor:'tacho',
+  text:'El amplificador alimenta el motor (M). En el mismo eje, el tacogenerador (n) entrega una tensión proporcional a la velocidad en el borne B.',
+  why:'La salida del tacogenerador (borne B) entra por la entrada − del comparador: se controla la velocidad.',
+  pts:{tacho:[815,378,'la salida del tacogenerador (borne B, medición de la velocidad)',[-26,-6]],
+       motorM:[808,428,'el borne del motor M: es la entrada de potencia, no una medición',[-26,20]]}},
+ {id:'posicion',name:'Posición angular',img:'esq_posicion.png',vb:'0 0 952 534',sensor:'angS',
+  text:'El amplificador alimenta el motor; el sensor de ángulo, montado en su eje, entrega en S una tensión proporcional a la posición. El tacogenerador (B) mide la velocidad.',
+  why:'La salida S del sensor de ángulo entra por la entrada − del comparador: se controla la posición. El tacogenerador mide velocidad, no posición.',
+  pts:{angS:[886,170,'la salida S del sensor de ángulo (medición de la posición)',[10,6]],
+       angPot:[810,142,'el borne del potenciómetro dentro del sensor (no es la salida acondicionada)',[-26,4]],
+       tacho:[815,378,'la salida del tacogenerador: mide velocidad, no posición',[-26,-6]],
+       motorM:[808,428,'el borne del motor M: es la entrada de potencia, no una medición',[-26,20]]}},
+ {id:'pt2',name:'Elemento PT2',img:'esq_pt2.png',vb:'0 200 952 334',sensor:'pt2Out',
+  text:'El Elemento PT2 simula una planta de segundo orden con dos etapas de primer orden en serie; la señal entra por A2 y sale por la derecha.',
+  why:'La salida del Elemento PT2 (después de las dos etapas) entra por la entrada − del comparador.',
+  pts:{pt2Out:[917,375,'la salida del Elemento PT2',[8,-8]],
+       pt2Mid:[831,367,'el punto entre las dos etapas: es solo la salida de la primera etapa',[-6,-12]],
+       pt2A1:[762,343,'la entrada A1 del Elemento PT2',[-24,-6]]}}
+];
+let sys=null,P={},num={},wires=[],draw=null,blind=false,toastT,usedSol=false,solved=false,errs=0,n=0,session=0,errTot=0,lastSys=null;
 const el=(tag,a,p)=>{const e=document.createElementNS(NS,tag);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
-const P={};
-Object.entries(PTS).forEach(([k,[x,y]])=>{P[k]={id:+k,x,y,el:el('circle',{cx:x,cy:y,r:11,class:'pt'},portsG)}});
+const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+
+function newChallenge(){
+  n++;const pool=SYS.filter(s=>s.id!==lastSys);sys=pool[Math.floor(Math.random()*pool.length)];lastSys=sys.id;
+  usedSol=false;solved=false;errs=0;wires=[];draw=null;
+  const all={...RACK,...sys.pts};P={};num={};portsG.innerHTML='';ghosts.innerHTML='';prev.setAttribute('d','');
+  const ids=shuf(Object.keys(all));ids.forEach((id,i)=>num[id]=i+1);
+  ids.forEach(id=>{const [x,y,what,o]=all[id];el('circle',{cx:x,cy:y,r:5,class:'dot'},portsG);
+    const t=el('text',{x:x+o[0],y:y+o[1],class:'num','text-anchor':'middle'},portsG);t.textContent=num[id];
+    P[id]={id,x,y,what,el:el('circle',{cx:x,cy:y,r:11,class:'pt'},portsG)}});
+  $('bgimg').setAttribute('href',sys.img);svg.setAttribute('viewBox',sys.vb);
+  $('sysName').textContent=sys.name;$('sysText').textContent=sys.text;$('why').hidden=true;$('why').textContent=sys.why;
+  $('score').textContent='—';$('score').className='big';$('msg').innerHTML='<li>Conecta la realimentación y presiona Revisar.</li>';
+  $('next').hidden=true;$('chk').disabled=false;$('sol').disabled=false;render();hud();
+}
+function hud(){$('hN').textContent=n;$('hPts').textContent=session;$('hErr').textContent=errTot}
 
 // cable tipo banana: curva que cuelga
 function cable(a,b){const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy),sag=Math.min(90,25+d*0.18);
   return `M${a.x} ${a.y}C${a.x+dx*0.25} ${a.y+dy*0.25+sag} ${b.x-dx*0.25} ${b.y-dy*0.25+sag} ${b.x} ${b.y}`}
-function render(){
-  wiresG.innerHTML='';
+function render(){wiresG.innerHTML='';
   wires.forEach((w,i)=>{const a=P[w[0]],b=P[w[1]],d=cable(a,b);
     const h=el('path',{d,class:'chit'},wiresG);el('path',{d,class:'cable'},wiresG);
     el('circle',{cx:a.x,cy:a.y,r:5,class:'plug'},wiresG);el('circle',{cx:b.x,cy:b.y,r:5,class:'plug'},wiresG);
-    h.addEventListener('pointerdown',e=>{if(draw)return;e.stopPropagation();wires.splice(i,1);render();clearCheck()})});
-}
+    h.addEventListener('pointerdown',e=>{if(draw||solved)return;e.stopPropagation();wires.splice(i,1);render();clearCheck()})})}
 function toSvg(e){const p=svg.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(svg.getScreenCTM().inverse())}
 function near(m,except){let best=null,bd=16;for(const p of Object.values(P)){if(p===except)continue;const d=Math.hypot(p.x-m.x,p.y-m.y);if(d<bd){bd=d;best=p}}return best}
 function toast(s){const t=$('toast');t.textContent=s;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2000)}
 const same=(w,a,b)=>(w[0]===a&&w[1]===b)||(w[0]===b&&w[1]===a);
 function startDraw(p){draw={start:p};Object.values(P).forEach(q=>q.el.classList.toggle('cand',q!==p));p.el.classList.add('hot');if(blind)svg.classList.add('blind');clearCheck()}
 function endDraw(){if(!draw)return;Object.values(P).forEach(q=>q.el.classList.remove('cand','hot'));prev.setAttribute('d','');svg.classList.remove('blind');draw=null}
-function connect(a,b){if(wires.some(w=>same(w,a.id,b.id))){toast('Esos dos puntos ya están unidos.');return}wires.push([a.id,b.id]);render()}
+function connect(a,b){if(wires.some(w=>same(w,a.id,b.id))){toast('Esos dos bornes ya están unidos.');return}wires.push([a.id,b.id]);render()}
 function preview(m){const s=draw.start,h=near(m,s);Object.values(P).forEach(q=>q.el.classList.toggle('hot',q===s||q===h));prev.setAttribute('d',cable(s,h||m))}
-svg.addEventListener('pointerdown',e=>{const m=toSvg(e);
+svg.addEventListener('pointerdown',e=>{if(solved)return;const m=toSvg(e);
   if(draw){const h=near(m,draw.start);if(h)connect(draw.start,h);endDraw();return}
   const p=near(m);if(!p)return;e.preventDefault();try{svg.setPointerCapture(e.pointerId)}catch(_){}startDraw(p);preview(m)});
 svg.addEventListener('pointermove',e=>{if(draw)preview(toSvg(e))});
@@ -146,28 +200,38 @@ svg.addEventListener('pointerup',e=>{if(!draw)return;const m=toSvg(e),h=near(m,d
 svg.addEventListener('pointercancel',endDraw);
 document.addEventListener('keydown',e=>{if(e.key==='Escape')endDraw()});
 
-function clearCheck(){if(checked){ghosts.innerHTML='';checked=false;$('why').hidden=true}}
-function diagnose(w){const [a,b]=w,has=n=>a===n||b===n,other=n=>a===n?b:a;
-  if(has(7)&&(has(1)||has(2)))return `La medición (7) entró por ${WHAT[other(7)]}: eso suma en vez de restar, es realimentación positiva y el nivel se dispara.`;
-  if(has(7))return `La medición (7) llegó a ${WHAT[other(7)]}. La realimentación debe volver al comparador del PID, antes del controlador.`;
-  if(has(3))return `A la entrada − (3) le llegó ${WHAT[other(3)]}. Ahí debe entrar la medición del nivel, que sale del convertidor P/V.`;
-  return `El cable ${a}–${b} une ${WHAT[a]} con ${WHAT[b]}: no forma parte de la realimentación.`}
-function check(){endDraw();ghosts.innerHTML='';const out=[];
-  const ok=wires.some(w=>same(w,ANSWER[0],ANSWER[1]));let extra=0;
-  wires.forEach(w=>{if(same(w,ANSWER[0],ANSWER[1]))return;extra++;out.push(['bad',diagnose(w)])});
-  if(!ok){out.unshift(['bad','Falta la conexión de realimentación. Te la marco en verde punteado.']);el('path',{d:cable(P[7],P[3]),class:'ghost'},ghosts)}
-  let sc=Math.max(0,(ok?100:0)-25*extra);
-  if(ok&&!extra)out.push(['good','¡Correcto! Punto 7 con punto 3: la medición del nivel entra restando al comparador del PID.']);
-  else if(ok)out.unshift(['meh','La conexión 7–3 está bien, pero sobran cables.']);
-  $('score').textContent=sc+' / 100';$('score').className='big '+(sc>=90?'good':sc>=50?'meh':'bad');
-  $('msg').innerHTML=out.map(([c,t])=>`<li class="${c}">${t}</li>`).join('');$('why').hidden=!ok;checked=true;
-  try{const b=+(localStorage.getItem('nivel-best')||0);if(sc>b)localStorage.setItem('nivel-best',sc)}catch(e){}
-  showBest()}
-function showBest(){let b=0;try{b=+(localStorage.getItem('nivel-best')||0)}catch(e){}$('best').textContent=b?`Tu mejor marca: ${b} / 100`:''}
+function clearCheck(){ghosts.innerHTML='';$('why').hidden=true}
+const lab=id=>`${num[id]} (${P[id].what})`;
+function diagnose(w){const S=sys.sensor,[a,b]=w,has=k=>a===k||b===k,other=k=>a===k?b:a;
+  if(has(S)&&(has('p1')||has('p2')))return `Uniste la medición ${num[S]} con ${lab(other(S))}: eso suma en vez de restar; es realimentación positiva y el sistema se dispara.`;
+  if(has(S))return `La medición ${num[S]} llegó a ${lab(other(S))}. La realimentación debe volver al comparador del PID, antes del controlador.`;
+  if(has('p3'))return `A la entrada − (${num.p3}) le llegó ${lab(other('p3'))}. Ahí debe entrar la medición de la salida del sistema.`;
+  return `El cable ${num[a]}–${num[b]} une ${P[a].what} con ${P[b].what}: no forma parte de la realimentación.`}
+async function check(){endDraw();if(solved)return;ghosts.innerHTML='';const out=[];const S=sys.sensor;
+  const ok=wires.some(w=>same(w,S,'p3'));let extra=0;
+  wires.forEach(w=>{if(same(w,S,'p3'))return;extra++;out.push(['bad',diagnose(w)])});
+  if(!wires.length){toast('Primero dibuja al menos un cable.');return}
+  if(ok&&!extra){solved=true;let pts=usedSol?0:Math.round(OK*(blind?1.5:1));
+    out.push(['good',`¡Correcto! ${num[S]} con ${num.p3}: ${P[S].what} entra restando al comparador del PID.`]);
+    if(usedSol)out.push(['meh','Viste la solución: este desafío no suma puntos.']);
+    $('score').textContent=pts?`+${pts}`:'0';$('score').className='big good';$('why').hidden=false;
+    session+=pts;hud();$('next').hidden=false;$('chk').disabled=true;$('sol').disabled=true;
+    show(out);if(pts)await save(pts,1,errs,`+${pts} puntos para tu cuenta.`);setTimeout(()=>{if(solved)$('next').focus()},50)}
+  else{errs++;errTot++;session-=BAD;hud();
+    if(!ok){out.unshift(['bad','Todavía falta la conexión de realimentación.'])}else out.unshift(['meh',`La conexión ${num[S]}–${num.p3} está bien, pero sobran cables.`]);
+    $('score').textContent=`−${BAD}`;$('score').className='big bad';show(out);await save(-BAD,0,1,`−${BAD} puntos en tu cuenta. Corrige y vuelve a revisar.`)}}
+function show(out){$('msg').innerHTML='';out.forEach(([c,t])=>{const li=document.createElement('li');li.className=c;li.textContent=t;$('msg').append(li)})}
+async function save(pts,aciertos,errores,txt){if(!window.CUENTA)return;const r=await CUENTA.guardar('nivel',pts,{aciertos,errores});
+  const li=document.createElement('li');li.className='note';
+  li.textContent=r.ok?txt:(r.motivo==='sin-sesion'?'Modo práctica: inicia sesión en la página de inicio para que cuente en la tabla.':'No se pudieron guardar los puntos.');$('msg').append(li);if(window.__barra)window.__barra.refrescar()}
 $('blind').addEventListener('change',e=>blind=e.target.checked);
-$('reset').onclick=()=>{wires=[];render();clearCheck();$('score').textContent='—';$('score').className='big';$('msg').innerHTML='<li>Conecta la realimentación y presiona Revisar.</li>'};
-$('sol').onclick=()=>{wires=[[7,3]];render();check()};
-$('chk').onclick=check;showBest();
+$('reset').onclick=()=>{if(solved)return;wires=[];render();clearCheck();$('score').textContent='—';$('score').className='big';$('msg').innerHTML='<li>Conecta la realimentación y presiona Revisar.</li>'};
+$('sol').onclick=()=>{if(solved)return;usedSol=true;clearCheck();el('path',{d:cable(P[sys.sensor],P.p3),class:'ghost'},ghosts);$('why').hidden=false;
+  show([['meh',`La realimentación va de ${num[sys.sensor]} a ${num.p3}. Dibújala para pasar al siguiente desafío (este ya no suma puntos).`]])};
+$('next').onclick=newChallenge;
+$('chk').onclick=check;
+newChallenge();
+if(window.CUENTA)CUENTA.barra('../');
 }
 </script>
 </body>
