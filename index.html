@@ -3,129 +3,304 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Juegos de control automático</title>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
-<script src="comun/config.js"></script>
+<title>Plan S en línea</title>
+<script src="../comun/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-<script src="comun/cuenta.js"></script>
+<script src="../comun/cuenta.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Source+Serif+4:ital,wght@1,500&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fbfbf8,#14171a);--card:light-dark(#fff,#1b1f23);--ink:light-dark(#1d2327,#e7ecef);--mute:light-dark(#5b666e,#9aa6ae);--line:light-dark(#cfd6db,#38414a);--acc:light-dark(#c8102e,#ff5a6e);--hi:light-dark(#fff6d6,#3a3214)}
+/* VOICE: juego de mesa de aula, rápido y legible en el celular.
+   IDEA: la mesa de juego de Plan S: cartas de polos y de respuesta, igual que el mazo impreso.
+   PICTURE: el sistema lanzado al centro en grande, la mano propia abajo en abanico deslizable.
+   COLOUR and TYPE: paño verde oscuro de mesa, cartas blancas con los colores de familia del PDF; Archivo + Source Serif itálica.
+   LAYOUT: barra de jugadores arriba, mesa al centro, mano y acciones abajo; en el lobby, una tarjeta centrada. */
+:root{color-scheme:light dark;--felt:light-dark(#0f4c3a,#0b2e25);--felt2:light-dark(#13604a,#103d31);--card:#fff;--ink:#1d2327;--mute:#5b666e;--on:#f4f7f5;--accent:#ffcc4d;--bad:#ff6b6b;--good:#7be0a6}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif}
-main{max-width:1100px;margin:0 auto;padding:clamp(24px,5vw,56px) 18px}
-h1{font-size:clamp(32px,5vw,46px);line-height:1.05;margin:0 0 8px}
-h2{font-size:22px;margin:0 0 10px}
-p.lead{color:var(--mute);margin:0 0 28px}
-.cols{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px;align-items:start}
-@media(max-width:820px){.cols{grid-template-columns:minmax(0,1fr)}}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
-a.g{display:block;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:16px;color:inherit;text-decoration:none}
-a.g:hover,a.g:focus-visible{border-color:var(--acc)}
-a.g h3{margin:0 0 6px;font-size:19px}
-a.g p{margin:0;color:var(--mute);font-size:15px}
-.box{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:16px}
-.tabs{display:flex;gap:6px;margin-bottom:10px}
-button{font:600 15px Archivo,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
-button.go{background:var(--acc);border-color:var(--acc);color:#fff}
-.tabs button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
-label{display:grid;gap:4px;font-weight:600;margin-bottom:10px}
-input{font:16px Archivo,system-ui,sans-serif;min-height:44px;border-radius:10px;border:1.5px solid var(--line);padding:0 12px;background:var(--bg);color:var(--ink)}
-button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-.msg{min-height:1.4em;margin:8px 0 0;font-weight:600}
-.bad{color:var(--acc)}
-.small{color:var(--mute);font-size:14px}
-ol.rk{margin:0;padding-left:28px}
-ol.rk li{padding:5px 0;border-bottom:1px solid var(--line)}
-ol.rk li.me{background:var(--hi);font-weight:700}
-.pts{float:right;font-variant-numeric:tabular-nums}
-table{width:100%;border-collapse:collapse;font-size:15px}
-td{padding:5px 0;border-bottom:1px solid var(--line)}
-td:last-child{text-align:right;font-variant-numeric:tabular-nums}
-footer{margin-top:32px;color:var(--mute);font-size:14px}
+body{margin:0;background:radial-gradient(ellipse at 50% 30%,var(--felt2),var(--felt) 70%) fixed;color:var(--on);font:16px/1.5 Archivo,system-ui,sans-serif;min-height:100vh;overflow-x:clip}
+button,input{font:600 16px Archivo,system-ui,sans-serif}
+button{min-height:44px;padding:0 18px;border-radius:12px;border:0;background:var(--accent);color:#1d2327;cursor:pointer}
+button.ghost{background:transparent;color:var(--on);border:1.5px solid rgba(255,255,255,.35)}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<main>
-  <h1>Juegos de control automático</h1>
-  <p class="lead">Material didáctico de la Escuela de Electrónica, Universidad Don Bosco. Con una sola cuenta, los puntos de todos los juegos suman a la tabla general.</p>
-  <div class="cols">
-    <section>
-      <div class="grid">
-        <a class="g" href="emparejar/"><h3>Plan S: empareja</h3><p>Une sistemas (polos y G(s)) con su respuesta al escalón en desafíos continuos.</p></a>
-        <a class="g" href="plan-s-en-linea/"><h3>Plan S en línea</h3><p>Juego de cartas multijugador de 2 a 4 personas, cada una en su dispositivo.</p></a>
-        <a class="g" href="realimentacion/"><h3>Ponle la realimentación</h3><p>Dibuja la realimentación en diagramas con los módulos del laboratorio.</p></a>
-        <a class="g" href="nivel/"><h3>Cierra el lazo</h3><p>Cablea la realimentación sobre esquemas del laboratorio: nivel, velocidad, posición y Elemento PT2.</p></a>
-      </div>
-    </section>
-    <aside>
-      <div class="box" id="acc">
-        <div id="out">
-          <h2>Tu cuenta</h2>
-          <div class="tabs" role="group" aria-label="Acceso"><button id="tIn" aria-pressed="true">Iniciar sesión</button><button id="tUp" aria-pressed="false">Registrarme</button></div>
-          <label id="lName" hidden>Nombre para la tabla<input id="fName" maxlength="40" autocomplete="name" placeholder="Ej. Ana López"></label>
-          <label>Correo<input id="fMail" type="email" autocomplete="email"></label>
-          <label>Contraseña<input id="fPass" type="password" autocomplete="current-password" placeholder="Mínimo 6 caracteres"></label>
-          <button id="bAuth" class="go">Entrar</button>
-          <p class="msg" id="aMsg" aria-live="polite"></p>
-          <p class="small" style="margin:6px 0 0">Te registras una sola vez; la sesión queda abierta en todos los juegos de este sitio.</p>
-        </div>
-        <div id="in" hidden>
-          <h2 id="hello"></h2>
-          <p style="margin:0 0 8px"><b id="myTot">–</b> puntos acumulados · <span id="myPos"></span></p>
-          <table id="byGame" aria-label="Tus puntos por juego"></table>
-          <p style="margin:12px 0 0"><button id="bOut">Cerrar sesión</button></p>
-        </div>
-        <p class="small" id="noCfg" hidden>La tabla de récords no está configurada (falta comun/config.js). Los juegos funcionan en modo práctica.</p>
-      </div>
-      <div class="box">
-        <h2>Tabla general</h2>
-        <ol class="rk" id="rk"></ol>
-        <p class="small" id="rkNote" style="margin:8px 0 0"></p>
-      </div>
-    </aside>
+<style>
+.wrap{max-width:1100px;margin:0 auto;padding:clamp(16px,3vw,32px) max(3vw,14px)}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 6px;font-weight:800}
+h1 em{font-style:normal;color:var(--accent)}
+.sub{margin:0 0 20px;opacity:.85;max-width:62ch}
+.lobby{background:rgba(0,0,0,.22);border-radius:18px;padding:20px;display:grid;gap:14px;max-width:560px}
+.lobby label{display:grid;gap:6px;font-weight:600}
+.lobby input{min-height:46px;border-radius:10px;border:0;padding:0 12px;color:#1d2327;background:#fff}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
+.row>label{flex:1 1 160px}
+.code{font:800 clamp(34px,7vw,54px)/1 Archivo,sans-serif;letter-spacing:.06em;color:var(--accent)}
+.plist{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;list-style:none}
+.plist li{background:rgba(255,255,255,.12);padding:6px 12px;border-radius:999px}
+.warn{background:rgba(255,107,107,.18);border-left:4px solid var(--bad);padding:10px 12px;border-radius:8px}
+.small{font-size:14px;opacity:.8}
+</style>
+<div class="wrap">
+  <h1>Plan S <em>en línea</em></h1>
+  <p class="sub">Un jugador lanza un sistema (sus polos en el plano s) y los siguientes, en orden, responden con la curva al escalón que le corresponde. Gana quien se quede primero sin cartas. De 2 a 4 jugadores, cada uno en su dispositivo.</p>
+
+  <section id="vLobby" class="lobby">
+    <div id="noRoom" class="warn" hidden>No se pudo conectar con el servicio de tiempo real. Revisa tu conexión a internet o que esté configurado emparejar/config.js.</div>
+    <label>Tu nombre<input id="name" maxlength="16" autocomplete="nickname" placeholder="Ej. Ana"></label>
+    <div class="row"><button id="create">Crear mesa</button></div>
+    <div class="row">
+      <label>Código de mesa<input id="codeIn" maxlength="6" placeholder="Ej. k7p2" autocapitalize="off"></label>
+      <button id="join" class="ghost">Unirme</button>
+    </div>
+    <p class="small" style="margin:0">Quien crea la mesa es el anfitrión: reparte y lleva el control de la partida, así que debe mantener la página abierta.</p>
+  </section>
+
+  <section id="vWait" class="lobby" hidden>
+    <div>Código de la mesa</div>
+    <div class="code" id="codeOut"></div>
+    <p class="small" style="margin:0">Compártelo con tus compañeros. Jugadores en la mesa:</p>
+    <ul class="plist" id="waitList"></ul>
+    <div class="row"><button id="deal" hidden>Repartir cartas</button><button id="leave1" class="ghost">Salir</button></div>
+    <p class="small" id="waitNote" style="margin:0"></p>
+  </section>
+</div>
+
+<style>
+#vGame{padding-top:0}
+.seats{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-bottom:14px}
+.seat{background:rgba(0,0,0,.25);border-radius:12px;padding:8px 12px;border:2px solid transparent}
+.seat b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.seat.turn{border-color:var(--accent)}
+.seat.me b::after{content:" (tú)";font-weight:400;opacity:.7}
+.table{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center;background:rgba(0,0,0,.18);border-radius:18px;padding:16px;min-height:250px}
+@media(max-width:600px){.table{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}}
+.status{font-size:clamp(20px,3vw,26px);font-weight:800;line-height:1.2;margin:0 0 8px}
+.reveal{margin:0 0 6px;font-weight:600}
+.log{margin:0;padding:0;list-style:none;font-size:14px;opacity:.85}
+.slot{width:190px;height:266px;border:2px dashed rgba(255,255,255,.35);border-radius:14px;display:grid;place-items:center;opacity:.7;text-align:center;padding:10px}
+.hand{margin-top:16px}
+.hand h2{font-size:17px;margin:0 0 6px}
+.fan{display:flex;gap:10px;overflow-x:auto;padding:6px 2px 12px;scroll-snap-type:x proximity}
+.fan>*{flex:none;scroll-snap-align:start}
+.acts{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:6px;min-height:48px}
+.hint{opacity:.85}
+</style>
+<section id="vGame" class="wrap" hidden>
+  <div class="seats" id="seats"></div>
+  <div class="table">
+    <div id="center"></div>
+    <div>
+      <p class="status" id="status"></p>
+      <p class="reveal" id="reveal"></p>
+      <ul class="log" id="log"></ul>
+    </div>
   </div>
-  <footer>Oscar Wenceslao Rivas y Néstor Lozano</footer>
-</main>
+  <div class="hand">
+    <div class="acts"><span class="hint" id="hint"></span><button id="act" hidden></button><button id="pass" class="ghost" hidden>Pasar</button><button id="skip" class="ghost" hidden>Saltar turno (anfitrión)</button><button id="again" hidden>Nueva partida</button><button id="leave2" class="ghost">Salir</button></div>
+    <h2 id="hPol">Tus sistemas (polos)</h2><div class="fan" id="fanP"></div>
+    <h2 id="hRes">Tus respuestas</h2><div class="fan" id="fanR"></div>
+  </div>
+</section>
+
+<style>
+.card{width:128px;height:179px;background:var(--card);color:var(--ink);border-radius:11px;box-shadow:0 3px 10px rgba(0,0,0,.35);display:flex;flex-direction:column;overflow:hidden;border:3px solid transparent;cursor:pointer;transition:transform .15s}
+.card.big{width:190px;height:266px;cursor:default}
+.card.sel{transform:translateY(-8px);border-color:var(--accent)}
+.card.dim{opacity:.55}
+.card .hd{color:#fff;font-weight:800;font-size:11px;padding:4px 8px;display:flex;justify-content:space-between}
+.card.big .hd{font-size:14px;padding:6px 10px}
+.card .nm{font-weight:800;text-align:center;font-size:12px;line-height:1.1;padding:5px 4px 0;min-height:32px;display:grid;place-items:center}
+.card.big .nm{font-size:16px;min-height:44px}
+.card svg{display:block;width:100%;flex:1}
+.card .tf{font:italic 500 12px "Source Serif 4",Georgia,serif;text-align:center;padding:2px 4px 6px;display:flex;align-items:center;justify-content:center;gap:4px}
+.card.big .tf{font-size:17px}
+.fr{display:inline-grid;text-align:center}.fr span:first-child{border-bottom:1px solid currentColor;padding:0 3px}
+.card .rl{font-size:9.5px;text-align:center;color:var(--mute);padding:0 4px 5px;line-height:1.2}
+.card.big .rl{font-size:12px}
+</style>
+
 <script>
 {
-const $=id=>document.getElementById(id),C=window.CUENTA,sb=C&&C.sb;
-const JUEGOS={'plans-emparejar':'Plan S: empareja','plans-en-linea':'Plan S en línea','realimentacion':'Ponle la realimentación','nivel':'Cierra el lazo'};
-let mode='in';
-function setMode(m){mode=m;$('tIn').setAttribute('aria-pressed',m==='in');$('tUp').setAttribute('aria-pressed',m==='up');$('lName').hidden=m!=='up';$('bAuth').textContent=m==='in'?'Entrar':'Crear cuenta';$('aMsg').textContent=''}
-$('tIn').onclick=()=>setMode('in');$('tUp').onclick=()=>setMode('up');
-function msg(t,bad){$('aMsg').textContent=t;$('aMsg').className='msg'+(bad?' bad':'')}
-function trad(m=''){if(/Invalid login/i.test(m))return 'Correo o contraseña incorrectos.';if(/already registered/i.test(m))return 'Ese correo ya tiene cuenta: inicia sesión.';
-  if(/Email not confirmed/i.test(m))return 'Falta confirmar tu correo.';if(/rate limit/i.test(m))return 'Demasiados intentos; espera un momento.';return 'No se pudo: '+m}
-$('bAuth').onclick=async()=>{const email=$('fMail').value.trim(),password=$('fPass').value,nombre=$('fName').value.trim();
-  if(!email||password.length<6)return msg('Escribe tu correo y una contraseña de al menos 6 caracteres.',true);
-  if(mode==='up'&&!nombre)return msg('Escribe el nombre que aparecerá en la tabla.',true);
-  $('bAuth').disabled=true;msg('Un momento…');
-  try{const r=mode==='up'?await sb.auth.signUp({email,password,options:{data:{nombre}}}):await sb.auth.signInWithPassword({email,password});
-    if(r.error)throw r.error;if(mode==='up'&&!r.data.session){msg('Cuenta creada. Confirma tu correo y luego inicia sesión.');setMode('in')}else msg('')}
-  catch(e){msg(trad(e.message),true)}finally{$('bAuth').disabled=false}};
-$('bOut').onclick=()=>sb.auth.signOut();
-async function pintar(u){
-  $('out').hidden=!!u||!sb;$('in').hidden=!u;$('noCfg').hidden=!!sb;
-  await ranking(u);
-  if(!u)return;
-  $('hello').textContent='Hola, '+C.nombre(u);
-  const {data:rows}=await sb.from('ranking_juego').select('juego,total,desafios').eq('user_id',u.id);
-  const t=$('byGame');t.innerHTML='';const {data:me}=await sb.from('ranking').select('total').eq('user_id',u.id).maybeSingle();const tot=me?me.total:0;$('myTot').textContent=tot;
-  Object.entries(JUEGOS).forEach(([k,n])=>{const r=(rows||[]).find(x=>x.juego===k);const tr=document.createElement('tr');const a=document.createElement('td'),b=document.createElement('td');
-    a.textContent=n;b.textContent=r?r.total:0;tr.append(a,b);t.append(tr)});
-  const {count}=await sb.from('ranking').select('user_id',{count:'exact',head:true}).gt('total',tot);
-  $('myPos').textContent=tot?`puesto ${(count||0)+1}`:'aún sin puntos';
+const $=id=>document.getElementById(id);
+const CATS={sobre:['Sobreamortiguado','#2E7D32','Polos reales negativos distintos'],crit:['Críticamente amortiguado','#00838F','Polo real negativo doble'],
+  sub:['Subamortiguado','#1565C0','Polos complejos con parte real < 0'],osc:['Oscilación sostenida','#6A1B9A','Polos sobre el eje jω'],
+  int:['Integrador','#E65100','Polo en el origen'],inest:['Inestable','#C62828','Polo real positivo'],inosc:['Inestable oscilatorio','#880E4F','Polos complejos con parte real > 0']};
+const c=(re,im)=>[[re,im],[re,-im]];
+const POL=[['sobre',[[-1,0],[-3,0]]],['sobre',[[-1,0],[-4,0]]],['sobre',[[-2,0],[-5,0]]],['sobre',[[-1,0],[-2,0]]],
+ ['crit',[[-1,0],[-1,0]]],['crit',[[-2,0],[-2,0]]],['crit',[[-3,0],[-3,0]]],['crit',[[-4,0],[-4,0]]],
+ ['sub',c(-1,1)],['sub',c(-1,3)],['sub',c(-3,4)],['sub',c(-2,4)],
+ ['osc',c(0,1)],['osc',c(0,2)],['osc',c(0,3)],['osc',c(0,4)],
+ ['int',[[0,0]]],['int',[[0,0],[-2,0]]],['int',[[0,0],[-1,0]]],['int',[[0,0],[-3,0]]],
+ ['inest',[[1,0]]],['inest',[[1,0],[-2,0]]],['inest',[[2,0],[-1,0]]],['inest',[[2,0]]],
+ ['inosc',c(1,2)],['inosc',c(1,3)],['inosc',c(1,1)],['inosc',c(2,2)]];
+const RES=[['sobre',[[-1,0],[-3,0]]],['sobre',[[-1,0],[-4,0]]],['sobre',[[-2,0],[-5,0]]],['sobre',[[-0.5,0],[-2,0]]],
+ ['crit',[[-1,0],[-1,0]]],['crit',[[-2,0],[-2,0]]],['crit',[[-3,0],[-3,0]]],['crit',[[-0.5,0],[-0.5,0]]],
+ ['sub',c(-1,3)],['sub',c(-3,4)],['sub',c(-1,1)],['sub',c(-0.5,2)],
+ ['osc',c(0,1)],['osc',c(0,2)],['osc',c(0,3)],['osc',c(0,1.5)],
+ ['int',[[0,0]]],['int',[[0,0],[-2,0]]],['int',[[0,0],[-1,0]]],['int',[[0,0],[-0.5,0]]],
+ ['inest',[[1,0]]],['inest',[[1,0],[-2,0]]],['inest',[[0.5,0],[-1,0]]],['inest',[[2,0],[-1,0]]],
+ ['inosc',c(1,2)],['inosc',c(0.5,3)],['inosc',c(0.5,2)],['inosc',c(0.3,2)]];
+const CARDS={};POL.forEach(([k,p],i)=>CARDS['P'+i]={id:'P'+i,kind:'P',cat:k,poles:p});RES.forEach(([k,p],i)=>CARDS['R'+i]={id:'R'+i,kind:'R',cat:k,poles:p});
+
+// ---------- matemáticas de cada carta ----------
+function tf(poles){let d=[[1,0]];   // coeficientes complejos, potencia descendente
+  for(const [a,b] of poles){const n=[];for(let i=0;i<=d.length;i++){const x=d[i]||[0,0],y=d[i-1]||[0,0];
+    n.push([x[0]-(a*y[0]-b*y[1]),x[1]-(a*y[1]+b*y[0])])}d=n}
+  const den=d.map(z=>Math.round(z[0]*1e6)/1e6);
+  let num=1;poles.forEach(([a,b])=>{if(a||b)num*=Math.hypot(a,b)});return {num:Math.round(num*1e4)/1e4,den}}
+function polyTxt(den){const n=den.length-1,t=[];den.forEach((cf,i)=>{const k=n-i;if(Math.abs(cf)<1e-9)return;const m=Math.abs(cf),cs=(k>0&&Math.abs(m-1)<1e-9)?'':String(+m.toFixed(3));
+  const v=k===0?'':k===1?'s':'s²';t.push([cf<0?'−':'+',cs+v])});return t.map(([s,x],i)=>i===0?(s==='−'?'−':'')+x:` ${s} ${x}`).join('')}
+function stepResp(poles,cat){const {num,den}=tf(poles),o=den.length-1,re=poles.map(p=>p[0]),im=poles.map(p=>Math.abs(p[1]));
+  const slow=Math.min(...re.filter(r=>Math.abs(r)>1e-9).map(Math.abs));let T;
+  if(['sobre','crit','sub'].includes(cat))T=6/slow;else if(cat==='osc')T=3*2*Math.PI/im[0];else if(cat==='int')T=6;
+  else if(cat==='inest')T=3/Math.max(...re);else T=Math.min(6/re[0],3*2*Math.PI/im[0]);
+  const N=300,h=T/N,a=[...den].slice(1);
+  const f=x=>o===1?[-a[0]*x[0]+1]:[x[1],-a[1]*x[0]-a[0]*x[1]+1];
+  let x=new Array(o).fill(0);const ys=[0];
+  for(let i=0;i<N;i++){const k1=f(x),k2=f(x.map((v,j)=>v+h/2*k1[j])),k3=f(x.map((v,j)=>v+h/2*k2[j])),k4=f(x.map((v,j)=>v+h*k3[j]));
+    x=x.map((v,j)=>v+h/6*(k1[j]+2*k2[j]+2*k3[j]+k4[j]));ys.push(num*x[0])}
+  return {T,ys}}
+const memo={};
+function splane(p){const W=120,H=118,sx=v=>(v+5.5)/8*W,sy=v=>(4.5-v)/9*H;let g='';
+  for(let i=-5;i<=2;i++)g+=`<line x1="${sx(i)}" y1="0" x2="${sx(i)}" y2="${H}" stroke="#e3e8ec" stroke-width=".6"/>`;
+  for(let j=-4;j<=4;j++)g+=`<line x1="0" y1="${sy(j)}" x2="${W}" y2="${sy(j)}" stroke="#e3e8ec" stroke-width=".6"/>`;
+  let m='';const seen={};p.forEach(([a,b])=>{const k=a+','+b;seen[k]=(seen[k]||0)+1;const X=sx(a),Y=sy(b);
+    m+=`<path d="M${X-4.5} ${Y-4.5}L${X+4.5} ${Y+4.5}M${X+4.5} ${Y-4.5}L${X-4.5} ${Y+4.5}" stroke="#d32f2f" stroke-width="2.4" stroke-linecap="round"/>`});
+  Object.entries(seen).forEach(([k,n])=>{if(n>1){const [a,b]=k.split(',').map(Number);m+=`<text x="${sx(a)}" y="${sy(b)-7}" font-size="8" font-weight="800" fill="#d32f2f" text-anchor="middle">×2</text>`}});
+  return `<svg viewBox="-4 -2 ${W+8} ${H+4}" aria-hidden="true"><rect x="${sx(0)}" y="0" width="${W-sx(0)}" height="${H}" fill="#ffcdd2" opacity=".6"/>${g}
+  <line x1="0" y1="${sy(0)}" x2="${W}" y2="${sy(0)}" stroke="#222" stroke-width="1"/><line x1="${sx(0)}" y1="0" x2="${sx(0)}" y2="${H}" stroke="#222" stroke-width="1"/>
+  <text x="${W-2}" y="9" font-size="8" text-anchor="end">jω</text><text x="${W-2}" y="${sy(0)+9}" font-size="8" text-anchor="end">σ</text>${m}</svg>`}
+function curve(card){const {ys}=stepResp(card.poles,card.cat),W=120,H=86,col=CATS[card.cat][1];
+  let lo=Math.min(0,...ys),hi=Math.max(...ys,1.1);if(card.cat==='inosc'){const m=Math.max(...ys.map(Math.abs));lo=-m;hi=m}
+  const sx=i=>i/(ys.length-1)*W,sy=v=>H-(v-lo)/(hi-lo||1)*H;
+  const d='M'+ys.map((v,i)=>`${sx(i).toFixed(1)} ${sy(v).toFixed(1)}`).join('L');
+  const one=['sobre','crit','sub','osc'].includes(card.cat)?`<line x1="0" y1="${sy(1)}" x2="${W}" y2="${sy(1)}" stroke="#9e9e9e" stroke-dasharray="3 2" stroke-width=".8"/>`:'';
+  return `<svg viewBox="-6 -4 ${W+12} ${H+8}" aria-hidden="true"><rect x="0" y="0" width="${W}" height="${H}" fill="none" stroke="#cfd8dc"/>
+  <line x1="0" y1="${sy(0)}" x2="${W}" y2="${sy(0)}" stroke="#444" stroke-width=".8"/>${one}<path d="${d}" fill="none" stroke="${col}" stroke-width="2.2"/></svg>`}
+function cardEl(id,big){const k=CARDS[id],e=document.createElement('div');e.className='card'+(big?' big':'');e.dataset.id=id;
+  if(!memo[id]){if(k.kind==='P'){const {num,den}=tf(k.poles);
+      memo[id]=`<div class="hd" style="background:#263238"><span>POLOS</span><span>Plan S</span></div>${splane(k.poles)}<div class="tf">G(s) = <span class="fr"><span>${+num.toFixed(3)}</span><span>${polyTxt(den)}</span></span></div>`}
+    else{const [n,col,r]=CATS[k.cat];memo[id]=`<div class="hd" style="background:${col}"><span>RESPUESTA</span><span>Plan S</span></div><div class="nm" style="color:${col}">${n}</div>${curve(k)}<div class="rl">${r}</div>`}}
+  e.innerHTML=memo[id];return e}
+
+// ---------- red ----------
+const rnd=n=>{const a='abcdefghjkmnpqrstuvwxyz23456789';let s='';for(let i=0;i<n;i++)s+=a[Math.floor(Math.random()*a.length)];return s};
+const saved=new Set();
+let room=null,rm=null,me=null,myName='',code='',isHost=false,hostPeer=null,S=null,sel=null,beat=null;
+function show(v){['vLobby','vWait'].forEach(x=>$(x).hidden=x!==v);$('vGame').hidden=v!=='vGame';document.querySelector('.wrap').hidden=v==='vGame'}
+try{myName=localStorage.getItem('plans-name')||''}catch(e){}$('name').value=myName;
+// Sala en tiempo real sobre Supabase Realtime (broadcast + presence), con la misma interfaz que usa el juego.
+const CFG=window.PLANS_CONFIG||{};
+const SB=window.CUENTA?window.CUENTA.sb:null;
+const MY=rnd(12),T0=Date.now();
+room=SB?{join:name=>new Promise((resolve,reject)=>{
+  const ch=SB.channel(name,{config:{broadcast:{self:false,ack:false},presence:{key:MY}}});
+  const peerFns=[],prev=new Set();let me={};
+  const list=()=>{const st=ch.presenceState(),out=[];for(const [k,arr] of Object.entries(st)){const m=arr[arr.length-1]||{};out.push({peer:k,presence:m,sameTab:k===MY,kind:'viewer'})}
+    return out.sort((a,b)=>(a.presence.t||0)-(b.presence.t||0))};
+  ch.on('presence',{event:'sync'},()=>{const ps=list(),joined=ps.filter(p=>!prev.has(p.peer));prev.clear();ps.forEach(p=>prev.add(p.peer));peerFns.forEach(f=>f({peers:ps,joined}))});
+  const api={peers:list,
+    on:(topic,fn)=>{ch.on('broadcast',{event:topic},({payload})=>{if(payload&&typeof payload.from==='string')fn({peer:payload.from,data:payload.d})});return()=>{}},
+    emit:(topic,d)=>ch.send({type:'broadcast',event:topic,payload:{from:MY,d}}),
+    presence:async o=>{me={...me,...o,t:T0};await ch.track(me)},
+    onPeers:fn=>{peerFns.push(fn);setTimeout(()=>fn({peers:list(),joined:list()}),0);return()=>{}},
+    leave:async()=>{await SB.removeChannel(ch)}};
+  // los listeners de broadcast se registran antes de suscribirse: el juego llama on() justo después de join(),
+  // así que se resuelve en el siguiente ciclo y la suscripción espera a ese momento.
+  setTimeout(()=>ch.subscribe(st=>{if(st==='SUBSCRIBED')resolve(api);else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT')reject(new Error(st))}),0);
+})}:null;
+if(window.CUENTA){CUENTA.barra('../');CUENTA.ready.then(u=>{if(u&&!$('name').value)$('name').value=CUENTA.nombre(u).slice(0,16)})}
+if(!room){$('noRoom').hidden=false;$('create').disabled=$('join').disabled=true}
+function needName(){myName=$('name').value.trim().slice(0,16);if(!myName){$('name').focus();$('name').placeholder='Escribe tu nombre';return false}
+  try{localStorage.setItem('plans-name',myName)}catch(e){}return true}
+async function enter(cd,host){
+  if(!room||!needName())return;code=cd;isHost=host;
+  try{rm=await room.join('plans-'+code)}catch(e){alertBox('No se pudo entrar a la mesa. Intenta de nuevo.');return}
+  rm.on('state',m=>{if(isHost)return;if(hostPeer&&m.peer!==hostPeer)return;if(!hostPeer){const p=rm.peers().find(x=>x.peer===m.peer);if(!p||!p.presence.host)return;hostPeer=m.peer}
+    if(!S||m.data.v>=S.v||m.data.g!==S.g){S=m.data;render()}});
+  rm.on('move',m=>{if(isHost)hostMove(m.peer,m.data)});
+  rm.on('hello',()=>{if(isHost&&S)send()});
+  rm.onPeers(ch=>{me=ch.peers.find(p=>p.sameTab)?.peer||me;if(isHost&&ch.joined.length&&S)send();renderWait()});
+  await rm.presence({name:myName,host:isHost});
+  $('codeOut').textContent=code;show('vWait');renderWait();
+  if(!isHost)rm.emit('hello',{}).catch(()=>{});
+  if(isHost){clearInterval(beat);beat=setInterval(()=>{if(S)send()},10000)}
 }
-async function ranking(u){const ol=$('rk');ol.innerHTML='';
-  if(!sb){$('rkNote').textContent='No configurada.';return}
-  if(!u){$('rkNote').textContent='Inicia sesión para ver la tabla general.';return}
-  const {data,error}=await sb.from('ranking').select('user_id,nombre,total').order('total',{ascending:false}).limit(20);
-  if(error){$('rkNote').textContent='No se pudo cargar la tabla.';return}
-  data.forEach(r=>{const li=document.createElement('li');if(r.user_id===u.id)li.className='me';const n=document.createElement('span');n.textContent=r.nombre;
-    const p=document.createElement('span');p.className='pts';p.textContent=r.total;li.append(n,p);ol.append(li)});
-  $('rkNote').textContent=data.length?'Suma de puntos en todos los juegos.':'Todavía no hay puntajes.'}
-if(C){C.barra('./');C.onUser(pintar);C.ready.then(pintar)}else pintar(null);
+function alertBox(t){$('waitNote').textContent=t}
+$('create').onclick=()=>enter(rnd(4),true);
+$('join').onclick=()=>{const cd=$('codeIn').value.trim().toLowerCase();if(!/^[a-z0-9]{3,6}$/.test(cd)){$('codeIn').focus();return}enter(cd,false)};
+async function leave(){clearInterval(beat);try{await rm?.leave()}catch(e){}rm=null;S=null;hostPeer=null;sel=null;show('vLobby')}
+$('leave1').onclick=$('leave2').onclick=leave;
+
+function players(){return rm?rm.peers().filter(p=>p.kind==='viewer'&&typeof p.presence.name==='string'):[]}
+function renderWait(){if(!rm)return;const ps=players(),ul=$('waitList');ul.innerHTML='';
+  ps.forEach(p=>{const li=document.createElement('li');li.textContent=p.presence.name+(p.presence.host?' · anfitrión':'')+(p.sameTab?' (tú)':'');ul.appendChild(li)});
+  $('deal').hidden=!isHost;$('deal').disabled=ps.length<2;
+  if(S&&S.phase!=='lobby'){show('vGame');render();return}
+  $('waitNote').textContent=isHost?(ps.length<2?'Esperando al menos a otro jugador…':ps.length>4?'Solo juegan los primeros 4 que entraron.':'Cuando estén todos, reparte.'):(ps.some(p=>p.presence.host)?'Esperando a que el anfitrión reparta…':'Esperando al anfitrión…')}
+
+// ---------- motor del juego (lo ejecuta el anfitrión) ----------
+const nameOf=pr=>S.seats.find(s=>s.peer===pr)?.name||'Alguien';
+function send(){if(!rm||!S)return;S.v++;rm.emit('state',S).catch(()=>{});render()}
+function log(t){S.log.unshift(t);S.log=S.log.slice(0,5)}
+function deal(){const ps=players().slice(0,4);if(ps.length<2)return;
+  const deck=Object.keys(CARDS);for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}
+  const seats=ps.map(p=>({peer:p.peer,name:p.presence.name.slice(0,16)})),hands={};seats.forEach(s=>hands[s.peer]=[]);
+  deck.forEach((id,i)=>hands[seats[i%seats.length].peer].push(id));
+  S={g:rnd(6),v:(S?.v||0)+1,phase:'play',pts:{},seats,hands,L:Math.floor(Math.random()*seats.length),stage:'launch',card:null,R:null,log:[],reveal:'',winner:null};
+  log('Cartas repartidas. ¡A jugar!');send()}
+$('deal').onclick=()=>{if(isHost)deal()};$('again').onclick=()=>{if(isHost)deal()};
+function next(i){return (i+1)%S.seats.length}
+function hostMove(peer,mv){if(!S||S.phase!=='play'||!mv)return;const n=S.seats.length,iL=S.L,launcher=S.seats[iL].peer;
+  const actor=S.stage==='respond'?S.seats[S.R].peer:launcher;const forced=mv.force===true&&peer===me;
+  if(peer!==actor&&!forced)return;const who=S.seats.find(s=>s.peer===actor).name,hand=S.hands[actor];
+  const advance=()=>{if(S.stage==='respond'){S.R=next(S.R);if(S.R===iL)S.stage='own'}
+    else if(S.stage==='own'){hand.push(S.card);log(`Nadie respondió: el sistema regresa a ${who}.`);S.reveal=`Era: ${CATS[CARDS[S.card].cat][0]}`;S.card=null;S.L=next(iL);S.stage='launch'}
+    else{S.L=next(iL);log(`${who} no tiene sistemas y pasa.`)}};
+  if(mv.t==='launch'&&S.stage==='launch'&&hand.includes(mv.card)&&mv.card[0]==='P'){hand.splice(hand.indexOf(mv.card),1);S.card=mv.card;S.stage='respond';S.R=next(iL);S.reveal='';log(`${who} lanzó un sistema.`)}
+  else if(mv.t==='answer'&&(S.stage==='respond'||S.stage==='own')&&hand.includes(mv.card)&&mv.card[0]==='R'){
+    if(CARDS[mv.card].cat===CARDS[S.card].cat){hand.splice(hand.indexOf(mv.card),1);const cat=CATS[CARDS[S.card].cat][0];
+      S.reveal=`✔ ${who} acertó: ${cat}`;S.pts[actor]=(S.pts[actor]||0)+20;log(`${who} respondió bien (${cat}).`);S.card=null;S.L=S.seats.findIndex(s=>s.peer===actor);S.stage='launch';
+      const w=[launcher,actor].find(p=>S.hands[p].length===0);if(w){S.phase='end';S.winner=w;S.pts[w]=(S.pts[w]||0)+100;log(`¡${nameOf(w)} se quedó sin cartas y gana!`)}}
+    else{S.pts[actor]=(S.pts[actor]||0)-10;log(`${who} se equivocó (−10): su carta regresa a la mano.`);advance()}}
+  else if(mv.t==='pass'){if(S.stage==='launch'&&hand.some(x=>x[0]==='P')&&!forced)return;if(S.stage!=='launch')log(S.stage==='respond'?`${who} pasa.`:`${who} no tiene la respuesta de su propio sistema.`);advance()}
+  else return;send()}
+function act(mv){if(isHost)hostMove(me,mv);else rm?.emit('move',mv).catch(()=>{})}
+
+// ---------- pantalla de juego ----------
+function render(){if(!S||S.phase==='lobby'){return}show('vGame');
+  const myHand=S.hands[me]||[],iMe=S.seats.findIndex(s=>s.peer===me),actorI=S.stage==='respond'?S.R:S.L;
+  $('seats').innerHTML='';S.seats.forEach((s,i)=>{const d=document.createElement('div');d.className='seat'+(i===actorI&&S.phase==='play'?' turn':'')+(s.peer===me?' me':'');
+    const b=document.createElement('b');b.textContent=s.name;const sm=document.createElement('span');sm.className='small';
+    sm.textContent=`${S.hands[s.peer].length} cartas`+(i===S.L&&S.phase==='play'?' · lanza':'')+(s.peer===S.winner?' · ganador':'');d.append(b,sm);$('seats').appendChild(d)});
+  const ctr=$('center');ctr.innerHTML='';if(S.card)ctr.appendChild(cardEl(S.card,true));else{const sl=document.createElement('div');sl.className='slot';sl.textContent='Aquí va el sistema lanzado';ctr.appendChild(sl)}
+  const actor=S.seats[actorI],mine=actor&&actor.peer===me;let st,hint='';
+  if(S.phase==='end'){st=S.winner===me?'¡Ganaste! Te quedaste sin cartas.':`Ganó ${nameOf(S.winner)}.`;const mp=(S.pts&&S.pts[me])||0;if(iMe>=0)st+=` Tu resultado: ${mp>=0?'+':''}${mp} puntos (+20 por acierto, −10 por error${S.winner===me?', +100 por ganar':''}).`;
+    if(iMe>=0&&mp&&!saved.has(S.g)&&window.CUENTA){saved.add(S.g);CUENTA.guardar('plans-en-linea',mp,{aciertos:Math.min(10,Math.max(0,Math.floor(mp/20)))}).then(r=>{const t=$('reveal');t.textContent=r.ok?`${mp>=0?'+':''}${mp} puntos guardados en tu cuenta.`:(r.motivo==='sin-sesion'?'Inicia sesión en la página de inicio para que tus puntos cuenten.':'No se pudieron guardar los puntos.');if(window.__barra)window.__barra.refrescar()})}}
+  else if(S.stage==='launch')st=mine?'Te toca lanzar un sistema.':`${actor.name} va a lanzar un sistema.`;
+  else if(S.stage==='respond')st=mine?'Te toca responder: ¿qué respuesta tiene este sistema?':`Responde ${actor.name}.`;
+  else st=mine?'Nadie respondió. Si tienes la respuesta de tu sistema, bájala; si no, pasa.':`${actor.name} decide sobre su propio sistema.`;
+  $('status').textContent=st;$('reveal').textContent=S.reveal||'';
+  $('log').innerHTML='';S.log.forEach(t=>{const li=document.createElement('li');li.textContent=t;$('log').appendChild(li)});
+  if(iMe<0){hint='Estás mirando: esta partida empezó sin ti.'}
+  const canLaunch=S.phase==='play'&&mine&&S.stage==='launch',canAns=S.phase==='play'&&mine&&S.stage!=='launch';
+  if(sel&&!myHand.includes(sel))sel=null;
+  const P=myHand.filter(x=>x[0]==='P'),R=myHand.filter(x=>x[0]==='R').sort((a,b)=>CARDS[a].cat.localeCompare(CARDS[b].cat));
+  for(const [fan,list,ok] of [[$('fanP'),P,canLaunch],[$('fanR'),R,canAns]]){fan.innerHTML='';list.forEach(id=>{const e=cardEl(id);if(id===sel)e.classList.add('sel');if(!ok)e.classList.add('dim');
+    e.tabIndex=0;e.setAttribute('role','button');e.onclick=()=>{if(!ok)return;sel=sel===id?null:id;render()};e.onkeydown=ev=>{if(ev.key==='Enter')e.click()};fan.appendChild(e)})}
+  $('hPol').textContent=`Tus sistemas (polos): ${P.length}`;$('hRes').textContent=`Tus respuestas: ${R.length}`;
+  const a=$('act');a.hidden=true;$('pass').hidden=true;
+  if(canLaunch){if(P.length){hint='Elige un sistema de tu mano.';if(sel&&sel[0]==='P'){a.hidden=false;a.textContent='Lanzar este sistema';a.onclick=()=>{act({t:'launch',card:sel});sel=null}}}
+    else{hint='No tienes sistemas para lanzar.';$('pass').hidden=false}}
+  if(canAns){hint='Elige la respuesta que corresponde, o pasa.';$('pass').hidden=false;if(sel&&sel[0]==='R'){a.hidden=false;a.textContent='Responder con esta';a.onclick=()=>{act({t:'answer',card:sel});sel=null}}}
+  $('pass').onclick=()=>{act({t:'pass'});sel=null};
+  $('hint').textContent=hint;$('skip').hidden=!(isHost&&S.phase==='play'&&!mine);$('skip').onclick=()=>act({t:'pass',force:true});
+  $('again').hidden=!(isHost&&S.phase==='end')}
 }
 </script>
 </body>
