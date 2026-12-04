@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Juegos de control automático</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf8,#14171a);--card:light-dark(#fff,#1b1f23);--ink:light-dark(#1d2327,#e7ecef);--mute:light-dark(#5b666e,#9aa6ae);--line:light-dark(#cfd6db,#38414a);--acc:light-dark(#c8102e,#ff5a6e)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif}
+main{max-width:900px;margin:0 auto;padding:clamp(24px,5vw,56px) 18px}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.05;margin:0 0 8px}
+p.lead{color:var(--mute);margin:0 0 28px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+a.g{display:block;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:18px;color:inherit;text-decoration:none}
+a.g:hover,a.g:focus-visible{border-color:var(--acc)}
+a.g h2{margin:0 0 6px;font-size:20px}
+a.g p{margin:0;color:var(--mute);font-size:15px}
+footer{margin-top:32px;color:var(--mute);font-size:14px}
+</style>
+</head>
+<body>
+<main>
+  <h1>Juegos de control automático</h1>
+  <p class="lead">Material didáctico de la Escuela de Electrónica, Universidad Don Bosco.</p>
+  <div class="grid">
+    <a class="g" href="realimentacion/"><h2>Ponle la realimentación</h2><p>Dibuja la rama de realimentación en diagramas con los módulos del laboratorio: PT2, tanque con sensor de presión y motor en cascada.</p></a>
+    <a class="g" href="nivel/"><h2>Cierra el lazo de nivel</h2><p>Cablea la realimentación sobre el esquema real del sistema de control de nivel.</p></a>
+    <a class="g" href="plan-s-en-linea/"><h2>Plan S en línea</h2><p>Juego de cartas multijugador: identifica la respuesta al escalón a partir de los polos. Requiere servicio de tiempo real (ver README).</p></a>
+    <a class="g" href="cartas/PlanS_Principiante_cartas.pdf"><h2>Cartas Plan S (PDF)</h2><p>Mazo Principiante para imprimir en tamaño carta, al 100 %.</p></a>
+  </div>
+  <footer>Carlos Montoya-Peña</footer>
+</main>
+</body>
+</html>

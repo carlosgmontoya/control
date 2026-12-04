@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ponle la realimentación</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Source+Serif+4:ital,wght@1,500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: juego de aula, claro y con chispa, sin ruido.
+   IDEA: hoja de dibujo técnico / editor de simulación: diagrama de bloques al que le falta la "cola".
+   PICTURE: el diagrama grande con puntos de conexión; el cable se dibuja desde un punto y sigue al mouse.
+   COLOUR and TYPE: papel cuadriculado blanco, tinta grafito, cable en rojo carmín; Archivo + Source Serif itálica para G(s).
+   LAYOUT: título corto, controles en una fila, el tablero ocupa el ancho, resultado debajo. */
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf8,#14171a);--paper:light-dark(#ffffff,#1b1f23);--grid:light-dark(#e6ebef,#262c32);--ink:light-dark(#1d2327,#e7ecef);--mute:light-dark(#5b666e,#9aa6ae);--tail:light-dark(#c8102e,#ff5a6e);--ok:light-dark(#1b7f4b,#4cd38c);--warn:light-dark(#b25e00,#ffb45a);--line:light-dark(#cfd6db,#38414a);--port:light-dark(#1565c0,#6fb1ff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3.5vw,48px) max(4vw,16px);max-width:1240px;margin:0 auto}
+button{font:600 15px Archivo,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:3px solid var(--tail);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+h1{font-size:clamp(30px,4.5vw,46px);line-height:1.05;margin:0 0 8px;font-weight:800;text-wrap:balance}
+h1 em{font-style:normal;color:var(--tail)}
+.lead{margin:0 0 18px;color:var(--mute);max-width:72ch}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.seg{display:flex;flex-wrap:wrap;border:1.5px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:transparent}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+.tog{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 6px;cursor:pointer;user-select:none}
+.tog input{width:20px;height:20px;accent-color:var(--tail)}
+.go{background:var(--tail);border-color:var(--tail);color:#fff}
+.sp{flex:1}
+.key{display:inline-flex;align-items:center;gap:6px;margin-right:14px;white-space:nowrap}
+.key i{display:inline-block;width:12px;height:12px;border-radius:50%;border:2.5px solid var(--port)}
+.key i.f{background:var(--port)}
+</style>
+<header class="band" style="padding-bottom:0">
+  <h1>Ponle la <em>realimentación</em> al lazo</h1>
+  <p class="lead">Como en un simulador: haz clic en un punto de conexión y arrastra; el cable sigue al mouse y se conecta al soltarlo sobre otro punto. Toca un cable rojo para borrarlo. Con los ojos vendados el diagrama desaparece mientras dibujas.</p>
+  <p class="lead" style="margin-top:-8px"><span class="key"><i class="f"></i>salida (de aquí sale la señal)</span><span class="key"><i></i>entrada libre</span></p>
+  <div class="bar">
+    <div class="seg" id="lv" role="group" aria-label="Nivel"></div>
+    <label class="tog"><input type="checkbox" id="blind"> Ojos vendados</label>
+    <span class="sp"></span>
+    <button id="reset">Borrar cables</button>
+    <button id="sol">Ver solución</button>
+    <button id="chk" class="go">Revisar</button>
+  </div>
+</header>
+
+<style>
+.board{position:relative;background:var(--paper);border:1.5px solid var(--line);border-radius:16px;overflow:hidden;
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:24px 24px}
+#svg{display:block;width:100%;height:auto;touch-action:none;user-select:none;cursor:crosshair}
+#diag,#ports,#wires{transition:opacity .25s}
+.blind #diag,.blind #ports,.blind #wires,.blind #ghosts{opacity:0}
+.cover{position:absolute;inset:auto 0 12px;text-align:center;font-weight:600;color:var(--mute);opacity:0;transition:opacity .25s;pointer-events:none}
+.blind~.cover{opacity:1}
+.toast{position:absolute;top:12px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--paper);padding:8px 14px;border-radius:10px;font-size:14px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90%;text-align:center}
+.toast.on{opacity:1}
+.w{stroke:var(--ink);stroke-width:2.2;fill:none}
+.blk{fill:var(--paper);stroke:var(--ink);stroke-width:2.2}
+.lab{fill:var(--ink);font:italic 500 22px "Source Serif 4",Georgia,serif;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.sm{font-size:15px}
+.cap{fill:var(--mute);font:600 12.5px Archivo,sans-serif;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.blk.img{fill:#fff}
+.sgn{fill:var(--ink);font:800 15px Archivo,sans-serif;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.sgn.m{fill:var(--tail)}
+.pt{stroke:var(--port);stroke-width:2.5;fill:var(--paper)}
+.pt.out{fill:var(--port)}
+.pt.used{stroke:var(--mute);stroke-width:1.5;opacity:.55}
+.pt.out.used{fill:var(--mute)}
+.pt.cand{stroke-width:3.5}
+.pt.hot{fill:var(--tail);stroke:var(--tail)}
+.cable{stroke:var(--tail);stroke-width:3;fill:none;stroke-linejoin:round}
+.chit{stroke:transparent;stroke-width:18;fill:none;cursor:pointer}
+.chit:hover+.cable{stroke-width:4.5}
+#preview{stroke:var(--tail);stroke-width:2.6;fill:none;stroke-dasharray:6 4;stroke-linejoin:round}
+.ghost{stroke:var(--ok);stroke-width:2.4;stroke-dasharray:7 5;fill:none}
+#tail-arrow path{fill:var(--tail)}#ink-arrow path{fill:var(--ink)}#ok-arrow path{fill:var(--ok)}
+</style>
+<main class="band" style="padding-top:0">
+  <div class="board">
+    <svg id="svg" viewBox="0 45 960 455" aria-label="Diagrama de bloques con puntos de conexión">
+      <defs>
+        <marker id="ink-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z"/></marker>
+        <marker id="tail-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z"/></marker>
+        <marker id="ok-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z"/></marker>
+      </defs>
+      <g id="diag"></g><g id="ghosts"></g><g id="wires"></g><path id="preview" d=""/><g id="ports"></g>
+    </svg>
+    <div class="cover">Con los ojos vendados… suelta donde creas que va.</div>
+    <div class="toast" id="toast"></div>
+  </div>
+</main>
+
+<style>
+.res{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px}
+@media(max-width:700px){.res{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--paper);border:1.5px solid var(--line);border-radius:14px;padding:16px 18px}
+.card h2{font-size:19px;margin:0 0 6px}
+.big{font-size:clamp(34px,6vw,52px);font-weight:800;line-height:1}
+.msg{margin:6px 0 0;padding-left:20px}
+.msg li{margin:4px 0}
+.good{color:var(--ok)}.meh{color:var(--warn)}.bad{color:var(--tail)}
+.tf{font:italic 500 19px "Source Serif 4",Georgia,serif;overflow-x:auto;white-space:nowrap;padding:6px 0}
+.note{color:var(--mute);font-size:14px;margin:6px 0 0}
+</style>
+<section class="band" style="padding-top:0">
+  <div class="res">
+    <div class="card" aria-live="polite">
+      <h2>Resultado</h2>
+      <div class="big" id="score">—</div>
+      <ul class="msg" id="msg"><li>Dibuja la realimentación y presiona Revisar.</li></ul>
+      <p class="note" id="best"></p>
+    </div>
+    <div class="card">
+      <h2 id="lvname"></h2>
+      <p class="note" id="lvtext" style="margin-top:0"></p>
+      <div class="tf" id="tf" hidden></div>
+    </div>
+  </div>
+</section>
+
+<script>
+{
+const NS='http://www.w3.org/2000/svg';
+const $=id=>document.getElementById(id);
+const svg=$('svg'),diag=$('diag'),ghosts=$('ghosts'),wiresG=$('wires'),portsG=$('ports'),prev=$('preview');
+const F=(x1,y1,x2,y2)=>({x1,y1,x2,y2});
+const Y0=170;
+const IMG={ref:['img/referencia.png',78],pt2:['img/pt2.png',101],tanque:['img/tanque.png',73],pres:['img/sensor_presion.png',75],motor:['img/motor.png',67],ang:['img/sensor_angulo.png',75]};
+const REF={id:'R',img:'ref',src:true,cap:'Referencia W%',s:'R(s)'};
+const LEVELS=[
+ {name:'Elemento PT2',text:'El Elemento PT2 del laboratorio simula una planta de segundo orden. Cierra el lazo con realimentación negativa unitaria: E(s) = R(s) − Y(s).',
+  base:240,
+  blocks:[{...REF,x:15},{id:'C',x:240,w:84,s:'C(s)',cap:'Controlador'},{id:'G',x:400,img:'pt2',s:'G(s)',cap:'Elemento PT2'}],
+  row:[{t:'b',id:'R'},{t:'s',id:'S1',x:175},{t:'b',id:'C'},{t:'b',id:'G'},{t:'n',id:'Y',x:650},{t:'e',x:800,lab:'Y(s)'}],
+  req:[{a:['Y','Gout'],b:['S1b','S1t'],miss:'Falta la rama que lleva Y(s) a una entrada − del sumador.'}],
+  tf:'T(s) = C(s)·G(s) / [ 1 + C(s)·G(s) ]'},
+ {name:'Nivel de tanque',text:'El nivel del tanque (bomba como actuador) se mide con el sensor de presión P/U, que entrega una tensión proporcional: E(s) = R(s) − H(s)·Y(s). Fíjate cuál lado del sensor es entrada y cuál salida.',
+  base:240,
+  blocks:[{...REF,x:15},{id:'C',x:240,w:84,s:'C(s)',cap:'Controlador'},{id:'G',x:400,img:'tanque',s:'G(s)',cap:'Tanque con bomba'},
+          {id:'H',x:420,cy:385,img:'pres',rev:true,s:'H(s)',cap:'Sensor de presión P/U'}],
+  row:[{t:'b',id:'R'},{t:'s',id:'S1',x:175},{t:'b',id:'C'},{t:'b',id:'G'},{t:'n',id:'Y',x:650},{t:'e',x:800,lab:'Y(s)'}],
+  req:[{a:['Y','Gout'],b:['Hin'],miss:'Falta llevar el nivel Y(s) a la entrada del sensor de presión.'},
+       {a:['Hout'],b:['S1b','S1t'],miss:'Falta llevar la salida del sensor (S) a una entrada − del sumador.'}],
+  tf:'T(s) = C(s)·G(s) / [ 1 + C(s)·G(s)·H(s) ]'},
+ {name:'Motor en cascada',text:'Lazo interno: el tacogenerador del módulo motor–generador mide la velocidad n y se resta en el segundo sumador. Lazo externo: la posición del eje se mide con el sensor de ángulo y se resta en el primer sumador.',
+  base:240,
+  blocks:[{...REF,x:10},{id:'C',x:205,w:80,s:'C(s)',cap:'Controlador'},{id:'G1',x:395,img:'motor',s:'G₁(s)',cap:'Motor–generador'},
+          {id:'G2',x:590,w:80,s:'1/s',cap:'Eje: velocidad → ángulo'},{id:'H',x:420,cy:385,img:'ang',rev:true,s:'H(s)',cap:'Sensor de ángulo φ/U'}],
+  row:[{t:'b',id:'R'},{t:'s',id:'S1',x:150},{t:'b',id:'C'},{t:'s',id:'S2',x:340},{t:'b',id:'G1'},{t:'n',id:'A',x:535},{t:'b',id:'G2'},{t:'n',id:'B',x:760},{t:'e',x:880,lab:'Y(s)'}],
+  req:[{a:['A','G1out'],b:['S2b','S2t'],miss:'Falta el lazo interno: la velocidad (salida del motor) a una entrada − del segundo sumador.'},
+       {a:['B','G2out'],b:['Hin'],miss:'Falta llevar la posición Y(s) a la entrada del sensor de ángulo.'},
+       {a:['Hout'],b:['S1b','S1t'],miss:'Falta llevar la salida del sensor de ángulo a una entrada − del primer sumador.'}],
+  tf:'T(s) = C·G₁·G₂ / [ 1 + G₁ + C·G₁·G₂·H ]'}
+];
+let L=0,P={},wires=[],draw=null,blind=false,checked=false,toastT;
+const el=(tag,attrs,parent)=>{const e=document.createElementNS(NS,tag);for(const k in attrs)e.setAttribute(k,attrs[k]);if(parent)parent.appendChild(e);return e};
+const txt=(x,y,s,cls,parent)=>{const t=el('text',{x,y,class:cls},parent);t.textContent=s;return t};
+const R2=Math.SQRT1_2;
+const geo=b=>{const w=b.img?IMG[b.img][1]+10:(b.w||90),h=b.img?140:60,cy=b.cy||Y0;return {w,h,cy}};
+
+function buildPorts(lv){
+  const ps={};const add=(id,x,y,n,type,extra={})=>ps[id]={id,x,y,n,type,used:false,...extra};
+  lv.blocks.forEach(b=>{const {w,cy}=geo(b);
+    if(b.src){add(b.id+'out',b.x+w,cy,[1,0],'out');return}
+    if(b.rev){add(b.id+'in',b.x+w,cy,[1,0],'in');add(b.id+'out',b.x,cy,[-1,0],'out')}
+    else{add(b.id+'in',b.x,cy,[-1,0],'in');add(b.id+'out',b.x+w,cy,[1,0],'out')}});
+  lv.row.forEach(r=>{
+    if(r.t==='s'){const x=r.x,y=Y0,id=r.id;
+      add(id+'l',x-22,y,[-1,0],'in',{sign:'+',sum:id,sx:x});add(id+'o',x+22,y,[1,0],'out');
+      add(id+'t',x,y-22,[0,-1],'in',{sign:'−',sum:id,sx:x});add(id+'b',x,y+22,[0,1],'in',{sign:'−',sum:id,sx:x});
+      add(id+'tl',x-22*R2,y-22*R2,[-R2,-R2],'in',{sign:'+',sum:id,sx:x});add(id+'bl',x-22*R2,y+22*R2,[-R2,R2],'in',{sign:'+',sum:id,sx:x});
+      ps[id+'l'].used=ps[id+'o'].used=true}
+    if(r.t==='n')add(r.id,r.x,Y0,null,'out',{node:true});
+    if(r.t==='b'){if(ps[r.id+'in'])ps[r.id+'in'].used=true;ps[r.id+'out'].used=true}
+  });
+  return ps;
+}
+
+function drawLevel(){
+  const lv=LEVELS[L];P=buildPorts(lv);wires=[];draw=null;
+  diag.innerHTML=ghosts.innerHTML=portsG.innerHTML='';prev.setAttribute('d','');
+  let pv=null;const line=(a,b)=>el('line',{x1:a.x,y1:a.y,x2:b.x,y2:b.y,class:'w','marker-end':'url(#ink-arrow)'},diag);
+  lv.row.forEach(r=>{
+    if(r.t==='b'){if(pv&&P[r.id+'in'])line(pv,P[r.id+'in']);pv=P[r.id+'out']}
+    if(r.t==='s'){line(pv,P[r.id+'l']);pv=P[r.id+'o']}
+    if(r.t==='e'){line(pv,{x:r.x,y:Y0});txt(r.x+26,Y0,r.lab,'lab sm',diag)}
+  });
+  lv.blocks.forEach(b=>{const {w,h,cy}=geo(b),y=cy-h/2;
+    el('rect',{x:b.x,y,width:w,height:h,rx:6,class:b.img?'blk img':'blk'},diag);
+    if(b.img)el('image',{href:IMG[b.img][0],x:b.x+5,y:y+5,width:w-10,height:h-10,preserveAspectRatio:'xMidYMid meet'},diag);
+    else txt(b.x+w/2,cy,b.s,'lab',diag);
+    const cyc=y+h+14;txt(b.x+w/2,cyc,b.cap,'cap',diag);if(b.img)txt(b.x+w/2,cyc+17,b.s,'lab sm',diag);
+  });
+  lv.row.filter(r=>r.t==='s').forEach(s=>{el('circle',{cx:s.x,cy:Y0,r:22,class:'blk'},diag);
+    el('path',{d:`M${s.x-15.5} ${Y0-15.5}L${s.x+15.5} ${Y0+15.5}M${s.x+15.5} ${Y0-15.5}L${s.x-15.5} ${Y0+15.5}`,class:'w','stroke-width':1.4},diag)});
+  Object.values(P).forEach(p=>{
+    if(p.sign){const k=p.id.slice(p.sum.length),o={l:[-34,-12],tl:[-26,-27],bl:[-26,27],t:[13,-31],b:[13,31]}[k];txt(p.sx+o[0],Y0+o[1],p.sign,'sgn'+(p.sign==='−'?' m':''),diag)}
+    p.el=el('circle',{cx:p.x,cy:p.y,r:p.node?5.5:5,class:'pt '+p.type+(p.used?' used':'')},portsG);
+  });
+  renderWires();
+  $('lvname').textContent=lv.name;$('lvtext').textContent=lv.text;$('tf').hidden=true;$('tf').textContent=lv.tf;
+  $('score').textContent='—';$('score').className='big';$('msg').innerHTML='<li>Dibuja la realimentación y presiona Revisar.</li>';
+  checked=false;showBest();
+  [...$('lv').children].forEach((b,i)=>b.setAttribute('aria-pressed',i===L));
+}
+
+// ---------- enrutado ortogonal ----------
+const dot=(c,p,n)=>(c.x-p.x)*n[0]+(c.y-p.y)*n[1];
+function normOf(p,other){
+  if(p.n)return p.n;
+  if(other&&other.n&&Math.abs(other.n[1])>0.5)return [0,Math.sign(other.n[1])];
+  return [0,(other&&other.y<p.y)?-1:1];
+}
+function route(s,e){
+  const nS=normOf(s,e),nE=normOf(e,s),vS=Math.abs(nS[1])>0.5,vE=Math.abs(nE[1])>0.5;
+  if(vS!==vE){const c=vS?{x:s.x,y:e.y}:{x:e.x,y:s.y};if(dot(c,s,nS)>4&&dot(c,e,nE)>4)return [s,c,e]}
+  if(!vS&&!vE&&dot(e,s,nS)>20&&dot(s,e,nE)>20){const mx=(s.x+e.x)/2;return [s,{x:mx,y:s.y},{x:mx,y:e.y},e]}
+  const p1={x:s.x+nS[0]*22,y:s.y+nS[1]*22},q1={x:e.x+nE[0]*22,y:e.y+nE[1]*22};
+  const up=(nS[1]<-0.5||nE[1]<-0.5)&&!(nS[1]>0.5||nE[1]>0.5);
+  const off=30+Math.abs(p1.x-q1.x)/6;
+  const lane=up?Math.max(58,Math.min(p1.y,q1.y)-off):Math.min(486,Math.max(p1.y,q1.y,LEVELS[L].base||240)+off);
+  return [s,p1,{x:p1.x,y:lane},{x:q1.x,y:lane},q1,e];
+}
+const pathD=pts=>'M'+pts.map(p=>`${Math.round(p.x*10)/10} ${Math.round(p.y*10)/10}`).join('L');
+
+function renderWires(){
+  wiresG.innerHTML='';
+  wires.forEach((w,i)=>{const d=pathD(route(P[w.a],P[w.b]));
+    const h=el('path',{d,class:'chit','data-i':i},wiresG);el('path',{d,class:'cable','marker-end':'url(#tail-arrow)'},wiresG);
+    h.addEventListener('pointerdown',e=>{if(draw)return;e.stopPropagation();wires.splice(i,1);renderWires();clearCheck()});
+  });
+  Object.values(P).forEach(p=>p.el.classList.toggle('used',p.used||(p.type==='in'&&wires.some(w=>w.b===p.id))));
+}
+
+// ---------- interacción tipo simulador ----------
+function toSvg(e){const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;return pt.matrixTransform(svg.getScreenCTM().inverse())}
+function near(m,except){let best=null,bd=18;for(const p of Object.values(P)){if(p===except)continue;const d=Math.hypot(p.x-m.x,p.y-m.y);if(d<bd){bd=d;best=p}}return best}
+function toast(s){const t=$('toast');t.textContent=s;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),2200)}
+function inBusy(p){return p.used||wires.some(w=>w.b===p.id)}
+function compatible(a,b){return a.type!==b.type&&!(a.type==='in'?inBusy(a):inBusy(b))}
+function startDraw(p){
+  if(p.type==='in'&&inBusy(p)){toast('Esa entrada ya está ocupada.');return}
+  draw={start:p,click:false};
+  Object.values(P).forEach(q=>q.el.classList.toggle('cand',q!==p&&compatible(p,q)));
+  p.el.classList.add('hot');if(blind)svg.classList.add('blind');clearCheck();
+}
+function endDraw(){if(!draw)return;draw.start.el.classList.remove('hot');Object.values(P).forEach(q=>q.el.classList.remove('cand','hot'));
+  prev.setAttribute('d','');svg.classList.remove('blind');draw=null}
+function tryConnect(a,b){
+  if(a.type===b.type){toast(a.type==='out'?'Une una salida (●) con una entrada (○).':'Dos entradas no se pueden unir: una de las puntas debe ser una salida (●).');return false}
+  const src=a.type==='out'?a:b,snk=a.type==='out'?b:a;
+  if(inBusy(snk)){toast('Esa entrada ya está ocupada.');return false}
+  if(src.id===snk.id.replace(/in$/,'out')&&src.id!==snk.id){toast('Un bloque no se conecta a sí mismo aquí.');return false}
+  wires.push({a:src.id,b:snk.id});renderWires();return true;
+}
+function preview(m){
+  const s=draw.start,h=near(m,s);
+  Object.values(P).forEach(q=>q.el.classList.toggle('hot',q===s||q===h));
+  if(h&&compatible(s,h)){const src=s.type==='out'?s:h,snk=s.type==='out'?h:s;let pts=route(src,snk);if(s!==src)pts=pts.reverse();prev.setAttribute('d',pathD(pts));return}
+  const n=normOf(s,{x:m.x,y:m.y}),p1={x:s.x+n[0]*16,y:s.y+n[1]*16};
+  const pts=Math.abs(n[1])>0.5?[s,p1,{x:p1.x,y:m.y},m]:[s,p1,{x:m.x,y:p1.y},m];
+  prev.setAttribute('d',pathD(pts));
+}
+svg.addEventListener('pointerdown',e=>{
+  const m=toSvg(e);
+  if(draw){const h=near(m,draw.start);if(h)tryConnect(draw.start,h);endDraw();return}
+  const p=near(m);if(!p)return;
+  e.preventDefault();try{svg.setPointerCapture(e.pointerId)}catch(_){}
+  startDraw(p);if(draw)preview(m);
+});
+svg.addEventListener('pointermove',e=>{if(draw)preview(toSvg(e))});
+svg.addEventListener('pointerup',e=>{
+  if(!draw)return;const m=toSvg(e),h=near(m,draw.start);
+  if(h){tryConnect(draw.start,h);endDraw();return}
+  if(Math.hypot(m.x-draw.start.x,m.y-draw.start.y)<18){draw.click=true;return}   // clic simple: sigue dibujando hasta el siguiente clic
+  endDraw();
+});
+svg.addEventListener('pointercancel',endDraw);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')endDraw()});
+
+// ---------- revisión ----------
+function clearCheck(){if(checked){ghosts.innerHTML='';checked=false}}
+function check(){
+  endDraw();const lv=LEVELS[L];ghosts.innerHTML='';const out=[];let ok=0;
+  const match=r=>wires.findIndex(w=>r.a.includes(w.a)&&r.b.includes(w.b));
+  const good=new Set();
+  lv.req.forEach(r=>{const i=match(r);if(i>=0){ok++;good.add(i)}else{out.push(['bad',r.miss]);
+    const pts=route(P[r.a[0]],P[r.b[0]]);el('path',{d:pathD(pts),class:'ghost','marker-end':'url(#ok-arrow)'},ghosts)}});
+  let extra=0;
+  wires.forEach((w,i)=>{if(good.has(i))return;extra++;const s=P[w.b];
+    if(s.sign==='+')out.push(['bad','Un cable entra por una entrada +: eso es realimentación positiva y el lazo tiende a volverse inestable.']);
+    else if(!lv.req.some(r=>r.a.includes(w.a)))out.push(['bad','Un cable no sale de la señal correcta: la realimentación toma la señal que se mide (la salida).']);
+    else out.push(['meh','Hay un cable que llega al lugar equivocado o que sobra.'])});
+  let sc=Math.round(100*ok/lv.req.length)-25*extra;sc=Math.max(0,sc);
+  if(!out.length)out.push(['good','¡Perfecto! El lazo quedó bien cerrado con realimentación negativa.']);
+  $('score').textContent=sc+' / 100';$('score').className='big '+(sc>=90?'good':sc>=50?'meh':'bad');
+  $('msg').innerHTML=out.map(([c,t])=>`<li class="${c}">${t}</li>`).join('')+(sc===100?'<li>Ya puedes ver la función de transferencia de lazo cerrado del nivel.</li>':'');
+  $('tf').hidden=sc<100;checked=true;
+  try{const k='cola2-best-'+L,b=+(localStorage.getItem(k)||0);if(sc>b)localStorage.setItem(k,sc)}catch(e){}
+  showBest();
+}
+function showBest(){let b=0;try{b=+(localStorage.getItem('cola2-best-'+L)||0)}catch(e){}$('best').textContent=b?`Tu mejor marca en este nivel: ${b} / 100`:''}
+function solve(){wires=LEVELS[L].req.map(r=>({a:r.a[0],b:r.b[0]}));renderWires();check()}
+
+LEVELS.forEach((lv,i)=>{const b=document.createElement('button');b.textContent=(i+1)+'. '+lv.name;b.onclick=()=>{L=i;drawLevel()};$('lv').appendChild(b)});
+$('blind').addEventListener('change',e=>blind=e.target.checked);
+$('reset').onclick=()=>{wires=[];renderWires();clearCheck();$('score').textContent='—';$('score').className='big';$('tf').hidden=true};
+$('chk').onclick=check;$('sol').onclick=solve;
+drawLevel();
+}
+</script>
+</body>
+</html>
