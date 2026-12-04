@@ -76,6 +76,7 @@ h1 em{font-style:normal;color:var(--accent)}
 .seat{background:rgba(0,0,0,.25);border-radius:12px;padding:8px 12px;border:2px solid transparent}
 .seat b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .seat.turn{border-color:var(--accent)}
+.seat.gone{opacity:.45;text-decoration:line-through}
 .seat.me b::after{content:" (tú)";font-weight:400;opacity:.7}
 .table{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:center;background:rgba(0,0,0,.18);border-radius:18px;padding:16px;min-height:250px}
 @media(max-width:600px){.table{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}}
@@ -190,7 +191,7 @@ function cardEl(id,big){const k=CARDS[id],e=document.createElement('div');e.clas
 
 // ---------- red ----------
 const rnd=n=>{const a='abcdefghjkmnpqrstuvwxyz23456789';let s='';for(let i=0;i<n;i++)s+=a[Math.floor(Math.random()*a.length)];return s};
-const saved=new Set();
+const saved=new Set();let online=new Set(),hostGone=false,seenPeers=false;
 let room=null,rm=null,me=null,myName='',code='',isHost=false,hostPeer=null,S=null,sel=null,beat=null;
 function show(v){['vLobby','vWait'].forEach(x=>$(x).hidden=x!==v);$('vGame').hidden=v!=='vGame';document.querySelector('.wrap').hidden=v==='vGame'}
 try{myName=localStorage.getItem('plans-name')||''}catch(e){}$('name').value=myName;
@@ -225,11 +226,13 @@ async function enter(cd,host){
     if(!S||m.data.v>=S.v||m.data.g!==S.g){S=m.data;render()}});
   rm.on('move',m=>{if(isHost)hostMove(m.peer,m.data)});
   rm.on('hello',()=>{if(isHost&&S)send()});
-  rm.onPeers(ch=>{me=ch.peers.find(p=>p.sameTab)?.peer||me;if(isHost&&ch.joined.length&&S)send();renderWait()});
+  rm.onPeers(ch=>{me=ch.peers.find(p=>p.sameTab)?.peer||me;online=new Set(ch.peers.map(p=>p.peer));if(ch.peers.length>1)seenPeers=true;
+    if(!isHost&&hostPeer&&S&&S.phase!=='lobby'&&!online.has(hostPeer))hostGone=true;
+    if(isHost)checkGone();if(isHost&&ch.joined.length&&S)send();renderWait();if(S)render()});
   await rm.presence({name:myName,host:isHost});
   $('codeOut').textContent=code;show('vWait');renderWait();
   if(!isHost)rm.emit('hello',{}).catch(()=>{});
-  if(isHost){clearInterval(beat);beat=setInterval(()=>{if(S)send()},10000)}
+  if(isHost){clearInterval(beat);beat=setInterval(()=>{if(S)send()},10000);setInterval(autoSkip,2500)}
 }
 function alertBox(t){$('waitNote').textContent=t}
 $('create').onclick=()=>enter(rnd(4),true);
@@ -248,6 +251,13 @@ function renderWait(){if(!rm)return;const ps=players(),ul=$('waitList');ul.inner
 const nameOf=pr=>S.seats.find(s=>s.peer===pr)?.name||'Alguien';
 function send(){if(!rm||!S)return;S.v++;rm.emit('state',S).catch(()=>{});render()}
 function log(t){S.log.unshift(t);S.log=S.log.slice(0,5)}
+// --- jugadores que salen de la mesa ---
+function checkGone(){if(!S||S.phase!=='play')return;let ch=false;S.gone=S.gone||{};
+  S.seats.forEach(s=>{if(s.peer!==me&&!online.has(s.peer)&&!S.gone[s.peer]){S.gone[s.peer]=true;ch=true;log(`${s.name} salió de la mesa.`)}});
+  const act=S.seats.filter(s=>!S.gone[s.peer]);
+  if(act.length<=1){S.phase='end';S.abandon=true;S.winner=act.length?act[0].peer:null;log('Los demás jugadores salieron: la partida terminó.');ch=true}
+  if(ch)send()}
+function autoSkip(){if(!S||S.phase!=='play'||!S.gone)return;const i=S.stage==='respond'?S.R:S.L;const a=S.seats[i];if(a&&S.gone[a.peer])hostMove(me,{t:'pass',force:true})}
 function deal(){const ps=players().slice(0,4);if(ps.length<2)return;
   const deck=Object.keys(CARDS);for(let i=deck.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[deck[i],deck[j]]=[deck[j],deck[i]]}
   const seats=ps.map(p=>({peer:p.peer,name:p.presence.name.slice(0,16)})),hands={};seats.forEach(s=>hands[s.peer]=[]);
@@ -275,16 +285,20 @@ function act(mv){if(isHost)hostMove(me,mv);else rm?.emit('move',mv).catch(()=>{}
 // ---------- pantalla de juego ----------
 function render(){if(!S||S.phase==='lobby'){return}show('vGame');
   const myHand=S.hands[me]||[],iMe=S.seats.findIndex(s=>s.peer===me),actorI=S.stage==='respond'?S.R:S.L;
-  $('seats').innerHTML='';S.seats.forEach((s,i)=>{const d=document.createElement('div');d.className='seat'+(i===actorI&&S.phase==='play'?' turn':'')+(s.peer===me?' me':'');
+  const gone=S.gone||{},alive=S.seats.filter(s=>!gone[s.peer]);
+  const place=p=>1+alive.filter(s=>S.hands[s.peer].length<S.hands[p].length).length;   // menos cartas = va ganando
+  $('seats').innerHTML='';S.seats.forEach((s,i)=>{const d=document.createElement('div');d.className='seat'+(i===actorI&&S.phase==='play'?' turn':'')+(s.peer===me?' me':'')+(gone[s.peer]?' gone':'');
     const b=document.createElement('b');b.textContent=s.name;const sm=document.createElement('span');sm.className='small';
-    sm.textContent=`${S.hands[s.peer].length} cartas`+(i===S.L&&S.phase==='play'?' · lanza':'')+(s.peer===S.winner?' · ganador':'');d.append(b,sm);$('seats').appendChild(d)});
+    sm.textContent=gone[s.peer]?'salió de la mesa':`${place(s.peer)}.º · ${S.hands[s.peer].length} cartas · ${((S.pts||{})[s.peer]||0)} pts`+(i===S.L&&S.phase==='play'?' · lanza':'')+(s.peer===S.winner?' · ganador':'');d.append(b,sm);$('seats').appendChild(d)});
   const ctr=$('center');ctr.innerHTML='';if(S.card)ctr.appendChild(cardEl(S.card,true));else{const sl=document.createElement('div');sl.className='slot';sl.textContent='Aquí va el sistema lanzado';ctr.appendChild(sl)}
   const actor=S.seats[actorI],mine=actor&&actor.peer===me;let st,hint='';
-  if(S.phase==='end'){st=S.winner===me?'¡Ganaste! Te quedaste sin cartas.':`Ganó ${nameOf(S.winner)}.`;const mp=(S.pts&&S.pts[me])||0;if(iMe>=0)st+=` Tu resultado: ${mp>=0?'+':''}${mp} puntos (+20 por acierto, −10 por error${S.winner===me?', +100 por ganar':''}).`;
+  if(hostGone&&S.phase!=='end'){st='Quien creó la mesa salió: la partida terminó. Pulsa Salir para volver.';$('status').textContent=st;$('reveal').textContent='';['act','pass','skip','again'].forEach(x=>$(x).hidden=true);$('hint').textContent='';return}
+  if(S.phase==='end'){st=S.abandon?(S.winner===me?'Los demás jugadores salieron: la partida terminó y quedas como ganador.':'La partida terminó porque los demás salieron.'):(S.winner===me?'¡Ganaste! Te quedaste sin cartas.':`Ganó ${nameOf(S.winner)}.`);const mp=(S.pts&&S.pts[me])||0;if(iMe>=0)st+=` Tu resultado: ${mp>=0?'+':''}${mp} puntos (+20 por acierto, −10 por error${S.winner===me&&!S.abandon?', +100 por ganar':''}).`;
     if(iMe>=0&&mp&&!saved.has(S.g)&&window.CUENTA){saved.add(S.g);CUENTA.guardar('plans-en-linea',mp,{aciertos:Math.min(10,Math.max(0,Math.floor(mp/20)))}).then(r=>{const t=$('reveal');t.textContent=r.ok?`${mp>=0?'+':''}${mp} puntos guardados en tu cuenta.`:(r.motivo==='sin-sesion'?'Inicia sesión en la página de inicio para que tus puntos cuenten.':'No se pudieron guardar los puntos.');if(window.__barra)window.__barra.refrescar()})}}
   else if(S.stage==='launch')st=mine?'Te toca lanzar un sistema.':`${actor.name} va a lanzar un sistema.`;
   else if(S.stage==='respond')st=mine?'Te toca responder: ¿qué respuesta tiene este sistema?':`Responde ${actor.name}.`;
   else st=mine?'Nadie respondió. Si tienes la respuesta de tu sistema, bájala; si no, pasa.':`${actor.name} decide sobre su propio sistema.`;
+  if(S.phase==='play'&&iMe>=0&&!gone[me])st=`Vas ${place(me)}.º de ${alive.length} (te quedan ${myHand.length} cartas). `+st;
   $('status').textContent=st;$('reveal').textContent=S.reveal||'';
   $('log').innerHTML='';S.log.forEach(t=>{const li=document.createElement('li');li.textContent=t;$('log').appendChild(li)});
   if(iMe<0){hint='Estás mirando: esta partida empezó sin ti.'}
