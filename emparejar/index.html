@@ -46,8 +46,8 @@ h1 em{font-style:normal;color:var(--accent)}
 .who{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
 </style>
 <div class="wrap">
-  <h1>Plan S: <em>empareja</em></h1>
-  <p class="sub">Une cada sistema (sus polos en el plano s y su G(s)) con la respuesta al escalón que le corresponde. Toca un sistema y luego su respuesta. Al resolver un desafío sale otro; cada uno suma a tu total acumulado, que es el que compite en la tabla. Juega hasta que quieras terminar.</p>
+  <h1 class="solo-normal">Plan S: <em>empareja</em></h1>
+  <p class="sub solo-normal">Une cada sistema (sus polos en el plano s y su G(s)) con la respuesta al escalón que le corresponde. Toca un sistema y luego su respuesta. Al resolver un desafío sale otro; cada uno suma a tu total acumulado, que es el que compite en la tabla. Juega hasta que quieras terminar.</p>
 
   <p class="panel" id="noCfg" hidden>La tabla de récords no está configurada todavía (falta llenar <b>config.js</b>). Puedes practicar, pero los puntajes no se guardan.</p>
 </div>
@@ -56,6 +56,8 @@ h1 em{font-style:normal;color:var(--accent)}
 #vGame{padding-top:0}
 .layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
 @media(max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+html.carrera .layout{grid-template-columns:minmax(0,1fr)}
+html.carrera body{background:var(--felt)}
 .hud{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-bottom:12px}
 .hud div{background:rgba(0,0,0,.25);border-radius:12px;padding:6px 14px}
 .hud b{font-size:24px;display:block;line-height:1.1}
@@ -69,7 +71,7 @@ h1 em{font-style:normal;color:var(--accent)}
 .feedback{min-height:1.6em;font-weight:700;margin:10px 0 0}
 </style>
 <section id="vGame" class="wrap" hidden>
-  <div class="who"><span id="whoTxt" class="small"></span></div>
+  <div class="who solo-normal"><span id="whoTxt" class="small"></span></div>
   <div class="layout">
     <div>
       <div class="hud" aria-live="polite">
@@ -78,12 +80,12 @@ h1 em{font-style:normal;color:var(--accent)}
         <div><b id="hTotal">–</b><span>Total acumulado</span></div>
         <div><b id="hTime">0 s</b><span>Tiempo del desafío</span></div>
         <div><b id="hErr">0</b><span>Errores</span></div>
-        <button id="bEnd" class="ghost" hidden>Terminar</button>
+        <button id="bEnd" class="ghost solo-normal" hidden>Terminar</button>
       </div>
       <div id="stage" class="panel"></div>
       <p class="feedback" id="fb" aria-live="polite"></p>
     </div>
-    <aside class="panel">
+    <aside class="panel solo-normal">
       <h2 style="margin:0 0 8px;font-size:20px">Tabla general</h2>
       <p class="small" style="margin:0 0 8px">Puntos acumulados en todos los juegos. <a href="../" style="color:var(--accent)">Ver en la página de inicio</a></p>
       <ol id="lb" class="lbl"></ol>
@@ -225,8 +227,9 @@ function pickCard(id,e){if(!G||!G.P||G.done.has(id))return;const k=CARDS[id];
   if(CARDS[p].cat===k.cat){G.ok++;G.done.add(p);G.done.add(id);[ep,e].forEach(x=>{x.classList.add('done');
       const t=document.createElement('span');t.className='tag';t.style.background=CATS[k.cat][1];t.textContent='✓ '+CATS[k.cat][0];x.append(t)});
     $('fb').textContent='¡Bien! '+CATS[k.cat][0]+'.';if(G.ok===G.per)solved()}
-  else{G.err++;G.errTot++;[ep,e].forEach(x=>{x.classList.remove('shake');void x.offsetWidth;x.classList.add('shake')});$('fb').textContent='No es esa. Fíjate dónde están los polos.';hud()}}
-async function solved(){const s=Math.floor((Date.now()-G.t0)/1000),bonus=Math.max(0,15*G.per-2*s);
+  else{if(window.CUENTA)CUENTA.avisar('error');G.err++;G.errTot++;[ep,e].forEach(x=>{x.classList.remove('shake');void x.offsetWidth;x.classList.add('shake')});$('fb').textContent='No es esa. Fíjate dónde están los polos.';hud()}}
+async function solved(){if(window.CUENTA&&CUENTA.carrera){CUENTA.avisar('resuelto');stopTimer();G.P=null;$('fb').textContent='¡Resuelto! Espera a que terminen los demás…';return}
+const s=Math.floor((Date.now()-G.t0)/1000),bonus=Math.max(0,15*G.per-2*s);
   const pts=G.ok*P_OK-G.err*P_BAD+bonus;G.session+=pts;if(total!=null)total+=pts;
   $('fb').textContent=`¡Desafío ${G.n} resuelto! ${pts>=0?'+':''}${pts} puntos`+(bonus?` (bono por rapidez: ${bonus})`:'')+'. Sale el siguiente…';hud();G.P=null;
   if(sb&&user){const {error}=await sb.from('scores').insert({juego:'plans-emparejar',nombre:nameOf(user),puntos:pts,aciertos:G.ok,errores:G.err,segundos:s});
@@ -252,7 +255,7 @@ async function loadBoard(){const ol=$('lb');ol.innerHTML='';
 
 // ---------- arranque: usa la sesión global (el registro está en la página de inicio) ----------
 if(window.CUENTA){CUENTA.barra('../');CUENTA.onUser(u=>{user=u;guest=!u;$('whoTxt').textContent=u?`Jugando como ${nameOf(u)}`:'Modo práctica: inicia sesión en la página de inicio para sumar puntos';loadBoard()})}
-(async()=>{user=window.CUENTA?await CUENTA.ready:null;guest=!user;enterGame()})();
+(async()=>{user=window.CUENTA?await CUENTA.ready:null;guest=!user;enterGame();if(window.CUENTA&&CUENTA.carrera)newSession()})();
 }
 </script>
 </body>

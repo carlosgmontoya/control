@@ -15,6 +15,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#fbfbf8,#14171a);--paper:light-dark(#ffffff,#1b1f23);--grid:light-dark(#e6ebef,#262c32);--ink:light-dark(#1d2327,#e7ecef);--mute:light-dark(#5b666e,#9aa6ae);--tail:light-dark(#c8102e,#ff5a6e);--ok:light-dark(#1b7f4b,#4cd38c);--warn:light-dark(#b25e00,#ffb45a);--line:light-dark(#cfd6db,#38414a);--port:light-dark(#1565c0,#6fb1ff)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
 .band{padding:clamp(20px,3.5vw,48px) max(4vw,16px);max-width:1240px;margin:0 auto}
 button{font:600 15px Archivo,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer}
@@ -43,16 +44,16 @@ h1 em{font-style:normal;color:var(--tail)}
 .key i.f{background:var(--port)}
 </style>
 <header class="band" style="padding-bottom:0">
-  <h1>Ponle la <em>realimentación</em> al lazo</h1>
-  <p class="lead">Como en un simulador: haz clic en un punto de conexión y arrastra; el cable sigue al mouse y se conecta al soltarlo sobre otro punto. Toca un cable rojo para borrarlo. Al resolver un diagrama sale otro: cada rama correcta suma 100 puntos y cada revisión equivocada resta 20.</p>
+  <h1 class="solo-normal">Ponle la <em>realimentación</em> al lazo</h1>
+  <p class="lead solo-normal">Como en un simulador: haz clic en un punto de conexión y arrastra; el cable sigue al mouse y se conecta al soltarlo sobre otro punto. Toca un cable rojo para borrarlo. Al resolver un diagrama sale otro: cada rama correcta suma 100 puntos y cada revisión equivocada resta 20.</p>
   <p class="lead" style="margin-top:-8px"><span class="key"><i class="f"></i>salida (de aquí sale la señal)</span><span class="key"><i></i>entrada libre</span></p>
   <div class="bar">
-    <div class="seg" role="status"><button tabindex="-1" aria-pressed="true" id="hN">Desafío 1</button><button tabindex="-1" id="hPts">0 puntos en esta sesión</button></div>
+    <div class="seg solo-normal" role="status"><button tabindex="-1" aria-pressed="true" id="hN">Desafío 1</button><button tabindex="-1" id="hPts">0 puntos en esta sesión</button></div>
     <label class="tog"><input type="checkbox" id="blind"> Ojos vendados (+50 %)</label>
     <span class="sp"></span>
     <button id="reset">Borrar cables</button>
-    <button id="sol">Ver solución</button>
-    <button id="next" hidden>Siguiente desafío</button>
+    <button id="sol" class="solo-normal">Ver solución</button>
+    <button id="next" class="solo-normal" hidden>Siguiente desafío</button>
     <button id="chk" class="go">Revisar</button>
   </div>
 </header>
@@ -334,13 +335,14 @@ function check(){
   $('msg').innerHTML=out.map(([c,t])=>`<li class="${c}">${t}</li>`).join('')+(sc===100?'<li>Ya puedes ver la función de transferencia de lazo cerrado del nivel.</li>':'');
   $('tf').hidden=sc<100;checked=true;
   if(solved)return;
+  if(sc===100&&window.CUENTA&&CUENTA.carrera){solved=true;CUENTA.avisar('resuelto');$('chk').disabled=true;addNote('¡Correcto! Espera a que terminen los demás…','good');return}
   if(sc===100){solved=true;const pts=usedSol?0:Math.round(OK*lv.req.length*(blind?1.5:1));session+=pts;hud();
     $('score').textContent=pts?'+'+pts:'0';$('next').hidden=false;$('chk').disabled=true;$('sol').disabled=true;
     if(usedSol)addNote('Viste la solución: este desafío no suma puntos.');else saveP(pts,lv.req.length,0,'+'+pts+' puntos para tu cuenta.');setTimeout(()=>$('next').focus(),50)}
-  else{fails++;errTot++;session-=BAD;hud();$('score').textContent='−'+BAD;$('score').className='big bad';saveP(-BAD,0,1,'−'+BAD+' puntos en tu cuenta. Corrige y vuelve a revisar.')}
+  else{if(window.CUENTA)CUENTA.avisar('error');fails++;errTot++;session-=BAD;hud();$('score').textContent='−'+BAD;$('score').className='big bad';saveP(-BAD,0,1,'−'+BAD+' puntos en tu cuenta. Corrige y vuelve a revisar.')}
 }
 function addNote(t,c){const li=document.createElement('li');li.className=c||'note';li.textContent=t;$('msg').append(li)}
-async function saveP(pts,ac,er,txt){if(!window.CUENTA)return;const r=await CUENTA.guardar('realimentacion',pts,{aciertos:ac,errores:er});
+async function saveP(pts,ac,er,txt){if(!window.CUENTA)return;const r=await CUENTA.guardar('realimentacion',pts,{aciertos:ac,errores:er});if(r.motivo==='carrera')return;
   addNote(r.ok?txt:(r.motivo==='sin-sesion'?'Modo práctica: inicia sesión en la página de inicio para que cuente en la tabla.':'No se pudieron guardar los puntos.'));if(window.__barra)window.__barra.refrescar()}
 function showBest(){}
 function solve(){usedSol=true;wires=LEVELS[L].req.map(r=>({a:r.a[0],b:r.b[0]}));renderWires();check()}

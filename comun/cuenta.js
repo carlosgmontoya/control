@@ -1,6 +1,21 @@
 // Cuenta única para todos los juegos (Supabase Auth) y registro de puntos.
 // Requiere cargar antes comun/config.js y la librería supabase-js.
 (function () {
+  // ---- Modo carrera: el juego está dentro de la página "Carrera" (iframe) ----
+  // ?carrera=1&semilla=XYZ → mismo desafío para todos (azar con semilla), sin menú y sin guardar puntos aquí.
+  const QS = new URLSearchParams(location.search);
+  const CARRERA = QS.get('carrera') === '1' && window.parent !== window;
+  if (CARRERA) {
+    let h = 1779033703 ^ (QS.get('semilla') || '').length;
+    for (const ch of (QS.get('semilla') || 'x')) { h = Math.imul(h ^ ch.charCodeAt(0), 3432918353); h = (h << 13) | (h >>> 19) }
+    let a = h >>> 0;
+    Math.random = function () { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 };
+    document.documentElement.classList.add('carrera');
+    const st = document.createElement('style');
+    st.textContent = 'html.carrera .solo-normal{display:none!important}';
+    document.head.appendChild(st);
+  }
+  const avisar = tipo => { if (CARRERA) window.parent.postMessage({ carrera: true, tipo }, location.origin) };
   const C = window.PLANS_CONFIG || {};
   const sb = (C.SUPABASE_URL && C.SUPABASE_ANON_KEY && window.supabase)
     ? window.supabase.createClient(C.SUPABASE_URL, C.SUPABASE_ANON_KEY) : null;
@@ -31,8 +46,9 @@
   }
 
   // Barra de navegación común: menú de juegos + quién juega, su total y su puesto.
-  const MENU = [['', 'Inicio'], ['emparejar/', 'Empareja'], ['plan-s-en-linea/', 'Plan S en línea'], ['realimentacion/', 'Ponle la realimentación'], ['nivel/', 'Cierra el lazo']];
+  const MENU = [['', 'Inicio'], ['emparejar/', 'Empareja'], ['plan-s-en-linea/', 'Plan S en línea'], ['realimentacion/', 'Ponle la realimentación'], ['nivel/', 'Cierra el lazo'], ['carrera/', 'Carrera (4 jugadores)']];
   function barra(home) {
+    if (CARRERA) return { refrescar() { } };
     home = home || '../';
     const st = document.createElement('style');
     st.textContent = '.cnav{position:sticky;top:0;z-index:50;background:#1d2327;color:#f4f7f5;font:600 14px/1.3 Archivo,system-ui,sans-serif;' +
@@ -80,6 +96,7 @@
 
   async function guardar(juego, puntos, extra) {
     extra = extra || {};
+    if (CARRERA) return { ok: false, motivo: 'carrera' };
     if (!sb || !user) return { ok: false, motivo: 'sin-sesion' };
     puntos = Math.max(-1000, Math.min(1000, Math.round(puntos)));   // los errores se guardan en negativo
     if (!puntos) return { ok: false, motivo: 'cero' };
@@ -109,5 +126,5 @@
     return r.ok ? '+' + Math.round(puntos) + ' puntos para tu cuenta.' : 'No se pudieron guardar los puntos.';
   }
 
-  window.CUENTA = { sb, ready, user: () => user, nombre, onUser: f => fns.push(f), guardar, barra, miTotal, miPuesto, premiar };
+  window.CUENTA = { sb, ready, user: () => user, nombre, onUser: f => fns.push(f), guardar, barra, miTotal, miPuesto, premiar, carrera: CARRERA, avisar };
 })();

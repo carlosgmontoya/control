@@ -42,9 +42,9 @@ h1 em{font-style:normal;color:var(--tail)}
 .hud span{font-size:13px;color:var(--mute)}
 </style>
 <header class="band" style="padding-bottom:0">
-  <h1>Cierra el <em>lazo</em></h1>
-  <p class="lead">Cada desafío es un sistema del laboratorio armado, pero sin realimentación. Haz clic en un borne rojo y arrastra el cable hasta otro (o clic en uno y clic en otro). Al resolverlo sale otro sistema, con los bornes numerados de nuevo. Cada acierto suma y cada revisión equivocada resta. Toca un cable para quitarlo.</p>
-  <div class="hud" aria-live="polite">
+  <h1 class="solo-normal">Cierra el <em>lazo</em></h1>
+  <p class="lead solo-normal">Cada desafío es un sistema del laboratorio armado, pero sin realimentación. Haz clic en un borne rojo y arrastra el cable hasta otro (o clic en uno y clic en otro). Al resolverlo sale otro sistema, con los bornes numerados de nuevo. Cada acierto suma y cada revisión equivocada resta. Toca un cable para quitarlo.</p>
+  <div class="hud solo-normal" aria-live="polite">
     <div><b id="hN">1</b><span>Desafío</span></div>
     <div><b id="hPts">0</b><span>Puntos de esta sesión</span></div>
     <div><b id="hErr">0</b><span>Errores</span></div>
@@ -53,8 +53,8 @@ h1 em{font-style:normal;color:var(--tail)}
     <label class="tog"><input type="checkbox" id="blind"> Ojos vendados (+50 %)</label>
     <span class="sp"></span>
     <button id="reset">Quitar cables</button>
-    <button id="sol">Ver solución</button>
-    <button id="next" hidden>Siguiente desafío</button>
+    <button id="sol" class="solo-normal">Ver solución</button>
+    <button id="next" class="solo-normal" hidden>Siguiente desafío</button>
     <button id="chk" class="go">Revisar</button>
   </div>
 </header>
@@ -211,17 +211,18 @@ async function check(){endDraw();if(solved)return;ghosts.innerHTML='';const out=
   const ok=wires.some(w=>same(w,S,'p3'));let extra=0;
   wires.forEach(w=>{if(same(w,S,'p3'))return;extra++;out.push(['bad',diagnose(w)])});
   if(!wires.length){toast('Primero dibuja al menos un cable.');return}
+  if(ok&&!extra&&window.CUENTA&&CUENTA.carrera){solved=true;CUENTA.avisar('resuelto');out.push(['good','¡Correcto! Espera a que terminen los demás…']);show(out);$('chk').disabled=true;$('why').hidden=false;return}
   if(ok&&!extra){solved=true;let pts=usedSol?0:Math.round(OK*(blind?1.5:1));
     out.push(['good',`¡Correcto! ${num[S]} con ${num.p3}: ${P[S].what} entra restando al comparador del PID.`]);
     if(usedSol)out.push(['meh','Viste la solución: este desafío no suma puntos.']);
     $('score').textContent=pts?`+${pts}`:'0';$('score').className='big good';$('why').hidden=false;
     session+=pts;hud();$('next').hidden=false;$('chk').disabled=true;$('sol').disabled=true;
     show(out);if(pts)await save(pts,1,errs,`+${pts} puntos para tu cuenta.`);setTimeout(()=>{if(solved)$('next').focus()},50)}
-  else{errs++;errTot++;session-=BAD;hud();
+  else{if(window.CUENTA)CUENTA.avisar('error');errs++;errTot++;session-=BAD;hud();
     if(!ok){out.unshift(['bad','Todavía falta la conexión de realimentación.'])}else out.unshift(['meh',`La conexión ${num[S]}–${num.p3} está bien, pero sobran cables.`]);
     $('score').textContent=`−${BAD}`;$('score').className='big bad';show(out);await save(-BAD,0,1,`−${BAD} puntos en tu cuenta. Corrige y vuelve a revisar.`)}}
 function show(out){$('msg').innerHTML='';out.forEach(([c,t])=>{const li=document.createElement('li');li.className=c;li.textContent=t;$('msg').append(li)})}
-async function save(pts,aciertos,errores,txt){if(!window.CUENTA)return;const r=await CUENTA.guardar('nivel',pts,{aciertos,errores});
+async function save(pts,aciertos,errores,txt){if(!window.CUENTA)return;const r=await CUENTA.guardar('nivel',pts,{aciertos,errores});if(r.motivo==='carrera')return;
   const li=document.createElement('li');li.className='note';
   li.textContent=r.ok?txt:(r.motivo==='sin-sesion'?'Modo práctica: inicia sesión en la página de inicio para que cuente en la tabla.':'No se pudieron guardar los puntos.');$('msg').append(li);if(window.__barra)window.__barra.refrescar()}
 $('blind').addEventListener('change',e=>blind=e.target.checked);
