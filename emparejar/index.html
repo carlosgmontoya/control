@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plan S: empareja polos y respuestas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Source+Serif+4:ital,wght@1,500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: reto rápido de clase, competitivo y claro.
+   IDEA: la mesa de Plan S: cartas de polos arriba, cartas de respuesta abajo; se emparejan como en un juego de memoria a la vista.
+   PICTURE: el tablero de 4 + 4 cartas ocupa la pantalla; marcador y tabla de récords al lado.
+   COLOUR and TYPE: paño verde de mesa, cartas blancas con los colores de familia del mazo impreso; Archivo + Source Serif itálica.
+   LAYOUT: barra de marcador arriba, tablero al centro, tabla de récords debajo (o al lado en pantallas anchas). */
+:root{color-scheme:light dark;--felt:light-dark(#0f4c3a,#0b2e25);--felt2:light-dark(#13604a,#103d31);--card:#fff;--ink:#1d2327;--mute:#5b666e;--on:#f4f7f5;--accent:#ffcc4d;--bad:#ff6b6b;--good:#7be0a6}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:radial-gradient(ellipse at 50% 30%,var(--felt2),var(--felt) 70%);color:var(--on);font:16px/1.5 Archivo,system-ui,sans-serif;min-height:100vh;overflow-x:clip}
+button,input{font:600 16px Archivo,system-ui,sans-serif}
+button{min-height:44px;padding:0 18px;border-radius:12px;border:0;background:var(--accent);color:#1d2327;cursor:pointer}
+button.ghost{background:transparent;color:var(--on);border:1.5px solid rgba(255,255,255,.35)}
+button:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,.card:focus-visible{outline:3px solid #fff;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script src="config.js"></script>
+</head>
+<body>
+<style>
+.wrap{max-width:1200px;margin:0 auto;padding:clamp(16px,3vw,32px) max(3vw,14px)}
+h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:0 0 6px;font-weight:800}
+h1 em{font-style:normal;color:var(--accent)}
+.sub{margin:0 0 18px;opacity:.85;max-width:66ch}
+.panel{background:rgba(0,0,0,.22);border-radius:18px;padding:18px}
+.auth{display:grid;gap:12px;max-width:520px}
+.auth label{display:grid;gap:5px;font-weight:600}
+.auth input{min-height:46px;border-radius:10px;border:0;padding:0 12px;color:#1d2327;background:#fff}
+.tabs{display:flex;gap:6px}
+.tabs button{background:transparent;color:var(--on);border:1.5px solid rgba(255,255,255,.35)}
+.tabs button[aria-pressed=true]{background:var(--on);color:#1d2327}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.msg{min-height:1.5em;margin:0;font-weight:600}
+.msg.bad{color:var(--bad)}.msg.good{color:var(--good)}
+.small{font-size:14px;opacity:.82}
+.who{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
+</style>
+<div class="wrap">
+  <h1>Plan S: <em>empareja</em></h1>
+  <p class="sub">Une cada sistema (sus polos en el plano s y su G(s)) con la respuesta al escalón que le corresponde. Toca un sistema y luego su respuesta. Al resolver un desafío sale otro; cada uno suma a tu total acumulado, que es el que compite en la tabla. Juega hasta que quieras terminar.</p>
+
+  <section id="vAuth" class="panel auth" hidden>
+    <div class="tabs" role="group" aria-label="Acceso"><button id="tIn" aria-pressed="true">Iniciar sesión</button><button id="tUp" aria-pressed="false">Registrarme</button></div>
+    <label id="lName" hidden>Nombre para la tabla de récords<input id="fName" maxlength="40" autocomplete="name" placeholder="Ej. Ana López"></label>
+    <label>Correo<input id="fMail" type="email" autocomplete="email" placeholder="tu@correo.com"></label>
+    <label>Contraseña<input id="fPass" type="password" autocomplete="current-password" placeholder="Mínimo 6 caracteres"></label>
+    <div class="row"><button id="bAuth">Entrar</button><button id="bGuest" class="ghost">Practicar sin cuenta</button></div>
+    <p class="msg" id="authMsg" aria-live="polite"></p>
+    <p class="small" style="margin:0">Sin cuenta puedes practicar, pero tu puntaje no entra en la tabla de récords.</p>
+  </section>
+  <p class="panel" id="noCfg" hidden>La tabla de récords no está configurada todavía (falta llenar <b>config.js</b>). Puedes practicar, pero los puntajes no se guardan.</p>
+</div>
+
+<style>
+#vGame{padding-top:0}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
+@media(max-width:900px){.layout{grid-template-columns:minmax(0,1fr)}}
+.hud{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin-bottom:12px}
+.hud div{background:rgba(0,0,0,.25);border-radius:12px;padding:6px 14px}
+.hud b{font-size:24px;display:block;line-height:1.1}
+.hud span{font-size:13px;opacity:.8}
+.board{display:grid;gap:14px}
+.lane h2{font-size:15px;margin:0 0 6px;opacity:.85;font-weight:600}
+.lane .cards{display:grid;grid-template-columns:repeat(var(--n,4),minmax(0,1fr));gap:10px}
+@media(max-width:600px){.board{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.lane .cards{grid-template-columns:minmax(0,1fr)}}
+.start{display:grid;place-items:center;text-align:center;gap:12px;min-height:300px}
+.start .big{font-size:clamp(40px,8vw,64px);font-weight:800;color:var(--accent);line-height:1}
+.feedback{min-height:1.6em;font-weight:700;margin:10px 0 0}
+</style>
+<section id="vGame" class="wrap" hidden>
+  <div class="who"><span id="whoTxt" class="small"></span><button id="bOut" class="ghost">Cerrar sesión</button></div>
+  <div class="layout">
+    <div>
+      <div class="hud" aria-live="polite">
+        <div><b id="hRound">–</b><span>Desafío</span></div>
+        <div><b id="hScore">0</b><span>Puntos de esta sesión</span></div>
+        <div><b id="hTotal">–</b><span>Total acumulado</span></div>
+        <div><b id="hTime">0 s</b><span>Tiempo del desafío</span></div>
+        <div><b id="hErr">0</b><span>Errores</span></div>
+        <button id="bEnd" class="ghost" hidden>Terminar</button>
+      </div>
+      <div id="stage" class="panel"></div>
+      <p class="feedback" id="fb" aria-live="polite"></p>
+    </div>
+    <aside class="panel">
+      <h2 style="margin:0 0 8px;font-size:20px">Tabla de récords</h2>
+      <p class="small" style="margin:0 0 8px">Puntos acumulados en todos los desafíos.</p>
+      <ol id="lb" class="lbl"></ol>
+      <p class="small" id="lbNote" style="margin:8px 0 0"></p>
+    </aside>
+  </div>
+</section>
+
+<style>
+.card{width:100%;aspect-ratio:128/179;background:var(--card);color:var(--ink);border-radius:11px;box-shadow:0 3px 10px rgba(0,0,0,.35);display:flex;flex-direction:column;overflow:hidden;border:3px solid transparent;cursor:pointer;transition:transform .15s,opacity .2s}
+.card.sel{transform:translateY(-6px);border-color:var(--accent)}
+.card.done{cursor:default;opacity:.55}
+.card.shake{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+.card .hd span:last-child{display:none}
+.card .hd{color:#fff;font-weight:800;font-size:11px;padding:4px 8px;display:flex;justify-content:space-between}
+.card .nm{font-weight:800;text-align:center;font-size:12px;line-height:1.1;padding:5px 4px 0;min-height:32px;display:grid;place-items:center}
+.card svg{display:block;width:100%;flex:1;min-height:0}
+.card .tf{font:italic 500 12px "Source Serif 4",Georgia,serif;text-align:center;padding:2px 4px 6px;display:flex;align-items:center;justify-content:center;gap:4px;flex-wrap:wrap}
+.fr{display:inline-grid;text-align:center}.fr span:first-child{border-bottom:1px solid currentColor;padding:0 3px}
+.card .rl{font-size:9.5px;text-align:center;color:var(--mute);padding:0 4px 5px;line-height:1.2}
+.tag{display:block;text-align:center;font-weight:800;font-size:11px;padding:3px;color:#fff}
+.lbl{margin:0;padding-left:26px}
+.lbl li{padding:4px 0;border-bottom:1px solid rgba(255,255,255,.12);display:list-item}
+.lbl li.me{color:var(--accent);font-weight:700}
+.lbl .pts{float:right;font-variant-numeric:tabular-nums}
+</style>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const CATS={sobre:['Sobreamortiguado','#2E7D32','Polos reales negativos distintos'],crit:['Críticamente amortiguado','#00838F','Polo real negativo doble'],
+  sub:['Subamortiguado','#1565C0','Polos complejos con parte real < 0'],osc:['Oscilación sostenida','#6A1B9A','Polos sobre el eje jω'],
+  int:['Integrador','#E65100','Polo en el origen'],inest:['Inestable','#C62828','Polo real positivo'],inosc:['Inestable oscilatorio','#880E4F','Polos complejos con parte real > 0']};
+const c=(re,im)=>[[re,im],[re,-im]];
+const POL=[['sobre',[[-1,0],[-3,0]]],['sobre',[[-1,0],[-4,0]]],['sobre',[[-2,0],[-5,0]]],['sobre',[[-1,0],[-2,0]]],
+ ['crit',[[-1,0],[-1,0]]],['crit',[[-2,0],[-2,0]]],['crit',[[-3,0],[-3,0]]],['crit',[[-4,0],[-4,0]]],
+ ['sub',c(-1,1)],['sub',c(-1,3)],['sub',c(-3,4)],['sub',c(-2,4)],
+ ['osc',c(0,1)],['osc',c(0,2)],['osc',c(0,3)],['osc',c(0,4)],
+ ['int',[[0,0]]],['int',[[0,0],[-2,0]]],['int',[[0,0],[-1,0]]],['int',[[0,0],[-3,0]]],
+ ['inest',[[1,0]]],['inest',[[1,0],[-2,0]]],['inest',[[2,0],[-1,0]]],['inest',[[2,0]]],
+ ['inosc',c(1,2)],['inosc',c(1,3)],['inosc',c(1,1)],['inosc',c(2,2)]];
+const RES=[['sobre',[[-1,0],[-3,0]]],['sobre',[[-1,0],[-4,0]]],['sobre',[[-2,0],[-5,0]]],['sobre',[[-0.5,0],[-2,0]]],
+ ['crit',[[-1,0],[-1,0]]],['crit',[[-2,0],[-2,0]]],['crit',[[-3,0],[-3,0]]],['crit',[[-0.5,0],[-0.5,0]]],
+ ['sub',c(-1,3)],['sub',c(-3,4)],['sub',c(-1,1)],['sub',c(-0.5,2)],
+ ['osc',c(0,1)],['osc',c(0,2)],['osc',c(0,3)],['osc',c(0,1.5)],
+ ['int',[[0,0]]],['int',[[0,0],[-2,0]]],['int',[[0,0],[-1,0]]],['int',[[0,0],[-0.5,0]]],
+ ['inest',[[1,0]]],['inest',[[1,0],[-2,0]]],['inest',[[0.5,0],[-1,0]]],['inest',[[2,0],[-1,0]]],
+ ['inosc',c(1,2)],['inosc',c(0.5,3)],['inosc',c(0.5,2)],['inosc',c(0.3,2)]];
+const CARDS={};POL.forEach(([k,p],i)=>CARDS['P'+i]={id:'P'+i,kind:'P',cat:k,poles:p});RES.forEach(([k,p],i)=>CARDS['R'+i]={id:'R'+i,kind:'R',cat:k,poles:p});
+
+// ---------- matemáticas de cada carta ----------
+function tf(poles){let d=[[1,0]];   // coeficientes complejos, potencia descendente
+  for(const [a,b] of poles){const n=[];for(let i=0;i<=d.length;i++){const x=d[i]||[0,0],y=d[i-1]||[0,0];
+    n.push([x[0]-(a*y[0]-b*y[1]),x[1]-(a*y[1]+b*y[0])])}d=n}
+  const den=d.map(z=>Math.round(z[0]*1e6)/1e6);
+  let num=1;poles.forEach(([a,b])=>{if(a||b)num*=Math.hypot(a,b)});return {num:Math.round(num*1e4)/1e4,den}}
+function polyTxt(den){const n=den.length-1,t=[];den.forEach((cf,i)=>{const k=n-i;if(Math.abs(cf)<1e-9)return;const m=Math.abs(cf),cs=(k>0&&Math.abs(m-1)<1e-9)?'':String(+m.toFixed(3));
+  const v=k===0?'':k===1?'s':'s²';t.push([cf<0?'−':'+',cs+v])});return t.map(([s,x],i)=>i===0?(s==='−'?'−':'')+x:` ${s} ${x}`).join('')}
+function stepResp(poles,cat){const {num,den}=tf(poles),o=den.length-1,re=poles.map(p=>p[0]),im=poles.map(p=>Math.abs(p[1]));
+  const slow=Math.min(...re.filter(r=>Math.abs(r)>1e-9).map(Math.abs));let T;
+  if(['sobre','crit','sub'].includes(cat))T=6/slow;else if(cat==='osc')T=3*2*Math.PI/im[0];else if(cat==='int')T=6;
+  else if(cat==='inest')T=3/Math.max(...re);else T=Math.min(6/re[0],3*2*Math.PI/im[0]);
+  const N=300,h=T/N,a=[...den].slice(1);
+  const f=x=>o===1?[-a[0]*x[0]+1]:[x[1],-a[1]*x[0]-a[0]*x[1]+1];
+  let x=new Array(o).fill(0);const ys=[0];
+  for(let i=0;i<N;i++){const k1=f(x),k2=f(x.map((v,j)=>v+h/2*k1[j])),k3=f(x.map((v,j)=>v+h/2*k2[j])),k4=f(x.map((v,j)=>v+h*k3[j]));
+    x=x.map((v,j)=>v+h/6*(k1[j]+2*k2[j]+2*k3[j]+k4[j]));ys.push(num*x[0])}
+  return {T,ys}}
+const memo={};
+function splane(p){const W=120,H=118,sx=v=>(v+5.5)/8*W,sy=v=>(4.5-v)/9*H;let g='';
+  for(let i=-5;i<=2;i++)g+=`<line x1="${sx(i)}" y1="0" x2="${sx(i)}" y2="${H}" stroke="#e3e8ec" stroke-width=".6"/>`;
+  for(let j=-4;j<=4;j++)g+=`<line x1="0" y1="${sy(j)}" x2="${W}" y2="${sy(j)}" stroke="#e3e8ec" stroke-width=".6"/>`;
+  let m='';const seen={};p.forEach(([a,b])=>{const k=a+','+b;seen[k]=(seen[k]||0)+1;const X=sx(a),Y=sy(b);
+    m+=`<path d="M${X-4.5} ${Y-4.5}L${X+4.5} ${Y+4.5}M${X+4.5} ${Y-4.5}L${X-4.5} ${Y+4.5}" stroke="#d32f2f" stroke-width="2.4" stroke-linecap="round"/>`});
+  Object.entries(seen).forEach(([k,n])=>{if(n>1){const [a,b]=k.split(',').map(Number);m+=`<text x="${sx(a)}" y="${sy(b)-7}" font-size="8" font-weight="800" fill="#d32f2f" text-anchor="middle">×2</text>`}});
+  return `<svg viewBox="-4 -2 ${W+8} ${H+4}" aria-hidden="true"><rect x="${sx(0)}" y="0" width="${W-sx(0)}" height="${H}" fill="#ffcdd2" opacity=".6"/>${g}
+  <line x1="0" y1="${sy(0)}" x2="${W}" y2="${sy(0)}" stroke="#222" stroke-width="1"/><line x1="${sx(0)}" y1="0" x2="${sx(0)}" y2="${H}" stroke="#222" stroke-width="1"/>
+  <text x="${W-2}" y="9" font-size="8" text-anchor="end">jω</text><text x="${W-2}" y="${sy(0)+9}" font-size="8" text-anchor="end">σ</text>${m}</svg>`}
+function curve(card){const {ys}=stepResp(card.poles,card.cat),W=120,H=86,col=CATS[card.cat][1];
+  let lo=Math.min(0,...ys),hi=Math.max(...ys,1.1);if(card.cat==='inosc'){const m=Math.max(...ys.map(Math.abs));lo=-m;hi=m}
+  const sx=i=>i/(ys.length-1)*W,sy=v=>H-(v-lo)/(hi-lo||1)*H;
+  const d='M'+ys.map((v,i)=>`${sx(i).toFixed(1)} ${sy(v).toFixed(1)}`).join('L');
+  const one=['sobre','crit','sub','osc'].includes(card.cat)?`<line x1="0" y1="${sy(1)}" x2="${W}" y2="${sy(1)}" stroke="#9e9e9e" stroke-dasharray="3 2" stroke-width=".8"/>`:'';
+  return `<svg viewBox="-6 -4 ${W+12} ${H+8}" aria-hidden="true"><rect x="0" y="0" width="${W}" height="${H}" fill="none" stroke="#cfd8dc"/>
+  <line x1="0" y1="${sy(0)}" x2="${W}" y2="${sy(0)}" stroke="#444" stroke-width=".8"/>${one}<path d="${d}" fill="none" stroke="${col}" stroke-width="2.2"/></svg>`}
+function cardEl(id,big){const k=CARDS[id],e=document.createElement('div');e.className='card'+(big?' big':'');e.dataset.id=id;
+  if(!memo[id]){if(k.kind==='P'){const {num,den}=tf(k.poles);
+      memo[id]=`<div class="hd" style="background:#263238"><span>POLOS</span><span>Plan S</span></div>${splane(k.poles)}<div class="tf">G(s) = <span class="fr"><span>${+num.toFixed(3)}</span><span>${polyTxt(den)}</span></span></div>`}
+    else{const [n,col,r]=CATS[k.cat];memo[id]=`<div class="hd" style="background:${col}"><span>RESPUESTA</span><span>Plan S</span></div><div class="nm" style="color:${col}">${n}</div>${curve(k)}<div class="rl">${r}</div>`}}
+  e.innerHTML=memo[id];return e}
+
+
+// ---------- configuración ----------
+const CFG=window.PLANS_CONFIG||{};
+const sb=(CFG.SUPABASE_URL&&CFG.SUPABASE_ANON_KEY&&window.supabase)?window.supabase.createClient(CFG.SUPABASE_URL,CFG.SUPABASE_ANON_KEY):null;
+let user=null,guest=false,mode='in';
+const P_OK=100,P_BAD=30;
+function show(v){$('vAuth').hidden=v!=='auth';$('vGame').hidden=v!=='game';$('noCfg').hidden=!!sb||v!=='game'}
+function nameOf(u){return (u?.user_metadata?.nombre||u?.email||'Estudiante').toString().slice(0,40)}
+
+// ---------- acceso ----------
+function setMode(m){mode=m;$('tIn').setAttribute('aria-pressed',m==='in');$('tUp').setAttribute('aria-pressed',m==='up');$('lName').hidden=m!=='up';
+  $('bAuth').textContent=m==='in'?'Entrar':'Crear cuenta';$('fPass').autocomplete=m==='in'?'current-password':'new-password';$('authMsg').textContent=''}
+$('tIn').onclick=()=>setMode('in');$('tUp').onclick=()=>setMode('up');
+function amsg(t,c){$('authMsg').textContent=t;$('authMsg').className='msg '+(c||'')}
+$('bAuth').onclick=async()=>{const email=$('fMail').value.trim(),password=$('fPass').value,nombre=$('fName').value.trim();
+  if(!email||password.length<6){amsg('Escribe tu correo y una contraseña de al menos 6 caracteres.','bad');return}
+  if(mode==='up'&&!nombre){amsg('Escribe el nombre que aparecerá en la tabla.','bad');$('fName').focus();return}
+  $('bAuth').disabled=true;amsg('Un momento…');
+  try{
+    if(mode==='up'){const {data,error}=await sb.auth.signUp({email,password,options:{data:{nombre}}});if(error)throw error;
+      if(!data.session){amsg('Cuenta creada. Revisa tu correo para confirmarla y luego inicia sesión.','good');setMode('in');return}user=data.user}
+    else{const {data,error}=await sb.auth.signInWithPassword({email,password});if(error)throw error;user=data.user}
+    enterGame();
+  }catch(e){amsg(trad(e.message),'bad')}finally{$('bAuth').disabled=false}};
+function trad(m=''){if(/Invalid login/i.test(m))return 'Correo o contraseña incorrectos.';if(/already registered/i.test(m))return 'Ese correo ya tiene cuenta: inicia sesión.';
+  if(/Email not confirmed/i.test(m))return 'Falta confirmar tu correo (revisa tu bandeja).';if(/rate limit/i.test(m))return 'Demasiados intentos; espera un momento.';return 'No se pudo: '+m}
+$('bEnd').onclick=()=>endSession();
+$('bGuest').onclick=()=>{guest=true;user=null;enterGame()};
+$('bOut').onclick=async()=>{if(sb&&user)await sb.auth.signOut();user=null;guest=false;stopTimer();G=null;total=null;show(sb?'auth':'game');if(!sb){guest=true;enterGame()}};
+function enterGame(){show('game');$('whoTxt').textContent=user?`Jugando como ${nameOf(user)}`:'Modo práctica: tu puntaje no se guarda';$('bOut').textContent=user?'Cerrar sesión':(sb?'Iniciar sesión':'Salir');
+  $('bOut').hidden=!sb&&!user;G=null;startScreen();hud();loadBoard()}
+
+// ---------- juego: desafíos continuos ----------
+let G=null,timer=null,total=null;
+const byCat=k=>Object.values(CARDS).filter(c=>c.cat===k);
+const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const pairsFor=n=>Math.min(6,4+Math.floor((n-1)/3));   // 4 parejas; 5 desde el desafío 4; 6 desde el 7
+function hud(){$('hRound').textContent=G?G.n:'–';$('hScore').textContent=G?G.session:0;$('hTotal').textContent=total==null?'–':total;$('hErr').textContent=G?G.errTot:0}
+function startScreen(sum){stopTimer();const st=$('stage');st.innerHTML='';const d=document.createElement('div');d.className='start';
+  if(sum){const b=document.createElement('div');b.className='big';b.textContent=`+${sum.session} puntos`;
+    const p=document.createElement('p');p.style.margin='0';p.textContent=`${sum.n} desafío${sum.n===1?'':'s'} resuelto${sum.n===1?'':'s'}, ${sum.err} error${sum.err===1?'':'es'}.`+(user?' Todo quedó sumado a tu total.':'');d.append(b,p)}
+  else{const p=document.createElement('p');p.style.margin='0';p.textContent=`Cada desafío: une los sistemas con sus respuestas. Acierto +${P_OK}, error −${P_BAD}, bono por rapidez. Al resolver uno sale otro, y cada desafío suma a tu total acumulado. Juega hasta que quieras terminar.`;d.append(p)}
+  const btn=document.createElement('button');btn.textContent=sum?'Seguir jugando':'Empezar';btn.onclick=newSession;d.append(btn);st.append(d);
+  $('bEnd').hidden=true;$('fb').textContent='';btn.focus()}
+function newSession(){G={n:0,session:0,errTot:0,used:new Set()};$('bEnd').hidden=false;stopTimer();timer=setInterval(tick,250);nextChallenge()}
+function stopTimer(){clearInterval(timer);timer=null}
+function tick(){if(G&&G.t0)$('hTime').textContent=Math.floor((Date.now()-G.t0)/1000)+' s'}
+function nextChallenge(){G.n++;const per=pairsFor(G.n);G.t0=Date.now();G.err=0;G.ok=0;
+  const cats=shuf(Object.keys(CATS)).slice(0,per);
+  const pick=(k,kind)=>{let pool=byCat(k).filter(c=>c.kind===kind&&!G.used.has(c.id));if(!pool.length){byCat(k).forEach(c=>{if(c.kind===kind)G.used.delete(c.id)});pool=byCat(k).filter(c=>c.kind===kind)}
+    const c=pool[Math.floor(Math.random()*pool.length)];G.used.add(c.id);return c.id};
+  G.P=shuf(cats.map(k=>pick(k,'P')));G.R=shuf(cats.map(k=>pick(k,'R')));G.sel=null;G.done=new Set();G.per=per;
+  const st=$('stage');st.innerHTML='';const board=document.createElement('div');board.className='board';board.style.setProperty('--n',per);
+  for(const [title,ids] of [['Sistemas',G.P],['Respuestas',G.R]]){const lane=document.createElement('div');lane.className='lane';const h=document.createElement('h2');h.textContent=title;
+    const cs=document.createElement('div');cs.className='cards';ids.forEach(id=>{const e=cardEl(id);e.tabIndex=0;e.setAttribute('role','button');
+      e.setAttribute('aria-label',CARDS[id].kind==='P'?'Sistema':'Respuesta: '+CATS[CARDS[id].cat][0]);
+      e.onclick=()=>pickCard(id,e);e.onkeydown=ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();pickCard(id,e)}};cs.append(e)});lane.append(h,cs);board.append(lane)}
+  st.append(board);hud();$('fb').textContent=`Desafío ${G.n}: ${per} parejas. Toca un sistema y después su respuesta.`}
+function el(id){return $('stage').querySelector(`.card[data-id="${id}"]`)}
+function pickCard(id,e){if(!G||!G.P||G.done.has(id))return;const k=CARDS[id];
+  if(k.kind==='P'){if(G.sel)el(G.sel)?.classList.remove('sel');G.sel=G.sel===id?null:id;if(G.sel)e.classList.add('sel');return}
+  if(!G.sel){$('fb').textContent='Primero elige un sistema.';return}
+  const p=G.sel,ep=el(p);ep.classList.remove('sel');G.sel=null;
+  if(CARDS[p].cat===k.cat){G.ok++;G.done.add(p);G.done.add(id);[ep,e].forEach(x=>{x.classList.add('done');
+      const t=document.createElement('span');t.className='tag';t.style.background=CATS[k.cat][1];t.textContent='✓ '+CATS[k.cat][0];x.append(t)});
+    $('fb').textContent='¡Bien! '+CATS[k.cat][0]+'.';if(G.ok===G.per)solved()}
+  else{G.err++;G.errTot++;[ep,e].forEach(x=>{x.classList.remove('shake');void x.offsetWidth;x.classList.add('shake')});$('fb').textContent='No es esa. Fíjate dónde están los polos.';hud()}}
+async function solved(){const s=Math.floor((Date.now()-G.t0)/1000),bonus=Math.max(0,15*G.per-2*s);
+  const pts=Math.max(0,G.ok*P_OK-G.err*P_BAD+bonus);G.session+=pts;if(total!=null)total+=pts;
+  $('fb').textContent=`¡Desafío ${G.n} resuelto! +${pts} puntos`+(bonus?` (bono por rapidez: ${bonus})`:'')+'. Sale el siguiente…';hud();G.P=null;
+  if(sb&&user){const {error}=await sb.from('scores').insert({juego:'plans-emparejar',nombre:nameOf(user),puntos:pts,aciertos:G.ok,errores:G.err,segundos:s});
+    if(error)$('fb').textContent='No se pudo guardar este desafío: '+error.message;else loadBoard()}
+  try{localStorage.setItem('plans-emp-local',+(localStorage.getItem('plans-emp-local')||0)+pts)}catch(e){}
+  setTimeout(()=>{if(G&&!G.P)nextChallenge()},1100)}
+function endSession(){if(!G)return;const sum={session:G.session,n:G.n-(G.P?1:0),err:G.errTot};G=null;startScreen(sum);hud();loadBoard()}
+
+// ---------- tabla de récords: puntos acumulados ----------
+async function loadBoard(){const ol=$('lb');ol.innerHTML='';
+  if(!sb||!user){let b=0;try{b=+(localStorage.getItem('plans-emp-local')||0)}catch(e){}
+    $('lbNote').textContent=(sb?'Inicia sesión para competir en la tabla.':'Tabla de récords no configurada.')+(b?` Puntos acumulados en este dispositivo: ${b}.`:'');return}
+  const {data,error}=await sb.from('ranking').select('user_id,nombre,total,desafios').order('total',{ascending:false}).limit(20);
+  if(error){$('lbNote').textContent='No se pudo cargar la tabla.';return}
+  data.forEach(r=>{const li=document.createElement('li');if(r.user_id===user.id)li.className='me';const n=document.createElement('span');n.textContent=r.nombre;
+    const p=document.createElement('span');p.className='pts';p.textContent=r.total;li.append(n,p);ol.append(li)});
+  const {data:mine}=await sb.from('ranking').select('total,desafios').eq('user_id',user.id).maybeSingle();
+  total=mine?mine.total:0;hud();
+  if(!mine){$('lbNote').textContent=data.length?'Resuelve un desafío para entrar en la tabla.':'Todavía no hay puntajes. ¡Sé el primero!';return}
+  const {count}=await sb.from('ranking').select('user_id',{count:'exact',head:true}).gt('total',mine.total);
+  $('lbNote').textContent=`Vas en el puesto ${(count||0)+1} con ${mine.total} puntos en ${mine.desafios} desafíos.`}
+
+// ---------- arranque ----------
+(async()=>{if(!sb){guest=true;enterGame();return}
+  const {data}=await sb.auth.getSession();if(data.session){user=data.session.user;enterGame()}else show('auth')})();
+}
+</script>
+</body>
+</html>
