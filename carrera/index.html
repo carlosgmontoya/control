@@ -81,6 +81,7 @@ h1 em{font-style:normal;color:var(--accent)}
 .lane{background:rgba(0,0,0,.25);border-radius:12px;padding:6px 12px;border:2px solid transparent;display:flex;flex-direction:column;justify-content:center}
 .lane.me{border-color:rgba(255,255,255,.35)}
 .lane.done{border-color:var(--good)}
+.lane.gone{opacity:.45}
 .lane b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .lane .pts{font-variant-numeric:tabular-nums;font-size:20px;font-weight:800;color:var(--accent)}
 .lane .st{font-size:13px;opacity:.9}
@@ -110,7 +111,7 @@ const ROUNDS=5,LIMIT=180,PAUSE=6,ERR=20,MAXP=4;
 const PTS={1:[100],2:[100,0],3:[100,50,0],4:[100,60,30,0]};
 const GAMES=[['emparejar','Empareja sistemas con su respuesta'],['realimentacion','Ponle la realimentación'],['nivel','Cierra el lazo']];
 const MY=rnd(12),T0=Date.now();
-let user=null,ch=null,code='',isHost=false,S=null,offset=0,loaded='',sent={},saved={},beat=null,tick=null,peers=[];
+let user=null,ch=null,code='',isHost=false,S=null,offset=0,loaded='',sent={},saved={},beat=null,tick=null,peers=[],hostPeer=null,hostGone=false;
 
 function show(v){['vNo','vLobby','vWait'].forEach(x=>$(x).hidden=x!==v);$('vGame').hidden=v!=='vGame';$('top').hidden=v==='vGame'}
 
@@ -118,7 +119,7 @@ function show(v){['vNo','vLobby','vWait'].forEach(x=>$(x).hidden=x!==v);$('vGame
 function joinRoom(name){return new Promise((resolve,reject)=>{
   const c=SB.channel(name,{config:{broadcast:{self:false},presence:{key:MY}}});
   c.on('presence',{event:'sync'},()=>{const st=c.presenceState();peers=Object.entries(st).map(([k,a])=>({peer:k,...(a[a.length-1]||{})})).filter(p=>typeof p.name==='string').sort((a,b)=>(a.t||0)-(b.t||0));onPeers()});
-  c.on('broadcast',{event:'state'},({payload})=>{if(isHost||!payload||!payload.S)return;const h=peers.find(p=>p.peer===payload.from);if(!h||!h.host)return;
+  c.on('broadcast',{event:'state'},({payload})=>{if(isHost||!payload||!payload.S)return;const h=peers.find(p=>p.peer===payload.from);if(!h||!h.host)return;hostPeer=payload.from;hostGone=false;
     const s=payload.S;if(S&&s.g===S.g&&s.v<S.v)return;offset=s.now-Date.now();S=s;render()});
   c.on('broadcast',{event:'move'},({payload})=>{if(isHost&&payload)move(payload.from,payload.m)});
   c.on('broadcast',{event:'hello'},()=>{if(isHost&&S)send()});
@@ -135,16 +136,26 @@ async function enter(c,host){code=c;isHost=host;$('lobbyMsg').textContent='Conec
 async function leave(){clearInterval(beat);clearInterval(tick);try{if(ch)await SB.removeChannel(ch)}catch(e){}ch=null;S=null;loaded='';$('frame').src='about:blank';show('vLobby')}
 
 function onPeers(){
+  if(!isHost&&hostPeer&&S&&S.phase!=='wait'&&!peers.some(p=>p.peer===hostPeer)){hostGone=true;render()}
+  if(isHost)checkGone();
   if(isHost&&S&&S.phase==='wait'&&peers.length>=MAXP)start();
   if(isHost&&S)send();else renderWait()}
 
 // ---------- motor de la carrera (lo ejecuta quien creó la sala) ----------
+// --- jugadores que salen de la sala ---
+const active=()=>S.seats.filter(s=>!(S.gone||{})[s.peer]);
+function checkGone(){if(!S||S.phase==='wait'||S.phase==='fin')return;S.gone=S.gone||{};let ch=false;
+  S.seats.forEach(s=>{if(s.peer!==MY&&!peers.some(p=>p.peer===s.peer)&&!S.gone[s.peer]){S.gone[s.peer]=true;ch=true}});
+  if(!ch)return;
+  if(active().length<=1){S.phase='fin';S.abandon=true;S.last=S.last||{};send();return}
+  if(S.phase==='round'&&S.fin.filter(p=>!S.gone[p]).length>=active().length-1)return endRound();
+  send()}
 function send(){if(!S)return;S.v++;S.now=Date.now();bcast('state',{S});render()}
 function start(){if(!isHost||!S||S.phase!=='wait')return;const ps=peers.slice(0,MAXP);if(ps.length<2)return;
   S.seats=ps.map(p=>({peer:p.peer,name:p.name}));S.tot={};S.seats.forEach(s=>S.tot[s.peer]=0);S.r=0;newRound()}
 function newRound(){S.r++;const g=GAMES[Math.floor(Math.random()*GAMES.length)];
   S.phase='round';S.ch={game:g[0],title:g[1],seed:rnd(8)};S.deadline=Date.now()+LIMIT*1000;S.fin=[];S.err={};S.last=null;send()}
-function endRound(){const n=S.seats.length,tab=PTS[n]||PTS[4],last={};
+function endRound(){const n=active().length,tab=PTS[n]||PTS[4],last={};
   S.seats.forEach(s=>{const i=S.fin.indexOf(s.peer);const place=i>=0?(tab[i]||0):0;last[s.peer]=place-ERR*(S.err[s.peer]||0);S.tot[s.peer]+=last[s.peer]});
   S.last=last;S.phase=S.r>=ROUNDS?'fin':'pausa';S.pauseEnd=Date.now()+PAUSE*1000;send()}
 function hostTick(){if(!S)return;
@@ -152,7 +163,7 @@ function hostTick(){if(!S)return;
   else if(S.phase==='pausa'&&Date.now()>S.pauseEnd)newRound();
   render()}
 function move(peer,m){if(!S||!m||S.phase!=='round'||m.r!==S.r||!S.seats.some(s=>s.peer===peer))return;
-  if(m.t==='done'&&!S.fin.includes(peer)){S.fin.push(peer);if(S.fin.length>=Math.max(1,S.seats.length-1))return endRound();send()}
+  if(m.t==='done'&&!S.fin.includes(peer)){S.fin.push(peer);if(S.fin.filter(p=>!(S.gone||{})[p]).length>=Math.max(1,active().length-1))return endRound();send()}
   else if(m.t==='err'){S.err[peer]=(S.err[peer]||0)+1;send()}}
 function act(m){if(isHost)move(MY,m);else bcast('move',{m})}
 $('startNow').onclick=start;
@@ -177,18 +188,22 @@ function render(){if(!S)return;
   const sc=$('score');sc.innerHTML='';const info=document.createElement('div');info.className='rinfo';
   const left=S.phase==='round'?Math.max(0,Math.ceil((S.deadline-now)/1000)):0;
   info.innerHTML=`<span class="small">Ronda</span><b>${S.r}/${ROUNDS}</b><span class="small timer"></span>`;info.querySelector('.timer').textContent=S.phase==='round'?`${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}`:'';sc.append(info);
-  S.seats.forEach(s=>{const d=document.createElement('div');const i=(S.fin||[]).indexOf(s.peer);d.className='lane'+(s.peer===MY?' me':'')+(i>=0&&S.phase==='round'?' done':'');
+  const gone=S.gone||{},alive=S.seats.filter(s=>!gone[s.peer]),place=p=>1+alive.filter(s=>S.tot[s.peer]>S.tot[p]).length;
+  if(meIn&&!gone[MY]){const v=document.createElement('span');v.className='small';v.textContent=`Vas ${place(MY)}.º de ${alive.length}`;info.append(v)}
+  S.seats.forEach(s=>{const d=document.createElement('div');const i=(S.fin||[]).indexOf(s.peer);d.className='lane'+(s.peer===MY?' me':'')+(i>=0&&S.phase==='round'?' done':'')+(gone[s.peer]?' gone':'');
     const b=document.createElement('b');b.textContent=s.name+(s.peer===MY?' (tú)':'');const p=document.createElement('span');p.className='pts';p.textContent=S.tot[s.peer];
-    const st=document.createElement('span');st.className='st';st.textContent=S.phase==='round'?(i>=0?`✓ ${i+1}.º lugar`:'resolviendo…')+((S.err||{})[s.peer]?` · ${S.err[s.peer]} error${S.err[s.peer]>1?'es':''}`:''):'';
+    const st=document.createElement('span');st.className='st';st.textContent=gone[s.peer]?'salió de la sala':`${place(s.peer)}.º · `+(S.phase==='round'?(i>=0?`✓ ${i+1}.º lugar`:'resolviendo…')+((S.err||{})[s.peer]?` · ${S.err[s.peer]} error${S.err[s.peer]>1?'es':''}`:''):'');
     d.append(b,p,st);sc.append(d)});
   // desafío
   const key=S.r+':'+(S.ch&&S.ch.seed);
   if(S.phase==='round'&&meIn&&loaded!==key){loaded=key;$('frame').src=`../${S.ch.game}/?carrera=1&semilla=${encodeURIComponent(S.ch.seed)}`}
   const over=$('over'),ob=$('overBody');
+  if(hostGone&&S.phase!=='fin'){over.hidden=false;ob.innerHTML='<h2>La carrera terminó</h2><p>Quien dirigía la sala salió. Los puntos de las rondas ya terminadas están guardados en tu total.</p>';
+    const l=document.createElement('button');l.className='ghost';l.textContent='Salir';l.onclick=leave;ob.append(l);return}
   if(S.phase==='round'){over.hidden=meIn;if(!meIn){ob.innerHTML='<h2>La sala está llena</h2><p>Estás mirando la carrera; juegan los 4 primeros.</p>'}}
   else{over.hidden=false;ob.innerHTML='';const h=document.createElement('h2');
     const rows=[...S.seats].sort((a,b)=>S.tot[b.peer]-S.tot[a.peer]);
-    h.textContent=S.phase==='fin'?`¡Ganó ${rows[0].name}!`:`Fin de la ronda ${S.r}`;ob.append(h);
+    h.textContent=S.phase==='fin'?(S.abandon?'Los demás jugadores salieron':`¡Ganó ${rows[0].name}!`):`Fin de la ronda ${S.r}`;ob.append(h);
     const t=document.createElement('table');rows.forEach(s=>{const tr=document.createElement('tr');if(s.peer===MY)tr.className='me';
       const a=document.createElement('td'),b=document.createElement('td'),c=document.createElement('td');a.textContent=s.name;
       const lp=(S.last||{})[s.peer]||0;b.className='n';b.textContent=(lp>=0?'+':'')+lp;c.className='n';c.textContent=S.tot[s.peer];tr.append(a,b,c);t.append(tr)});
