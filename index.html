@@ -3,229 +3,130 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Carrera de control</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
+<title>Juegos de control automático</title>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
-<script src="../comun/config.js"></script>
+<script src="comun/config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
-<script src="../comun/cuenta.js"></script>
+<script src="comun/cuenta.js"></script>
 <style>
-/* VOICE: competencia rápida de aula; marcador claro, tensión de carrera.
-   IDEA: la mesa de juego con un marcador de carrera: cuatro carriles, cada uno con su jugador.
-   PICTURE: el desafío ocupa la pantalla; encima, el marcador con los cuatro jugadores y quién ya terminó.
-   COLOUR and TYPE: paño verde de mesa, amarillo de marcador, cartas blancas; Archivo.
-   LAYOUT: sala de espera centrada; en juego, marcador arriba y desafío debajo a todo lo ancho. */
-:root{color-scheme:light dark;--felt:#0f4c3a;--felt2:#13604a;--on:#f4f7f5;--accent:#ffcc4d;--bad:#ff6b6b;--good:#7be0a6;--ink:#1d2327}
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf8,#14171a);--card:light-dark(#fff,#1b1f23);--ink:light-dark(#1d2327,#e7ecef);--mute:light-dark(#5b666e,#9aa6ae);--line:light-dark(#cfd6db,#38414a);--acc:light-dark(#c8102e,#ff5a6e);--hi:light-dark(#fff6d6,#3a3214)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{margin:0;background:radial-gradient(ellipse at 50% 30%,var(--felt2),var(--felt) 70%);color:var(--on);font:16px/1.5 Archivo,system-ui,sans-serif;min-height:100vh;overflow-x:clip}
-button,input{font:600 16px Archivo,system-ui,sans-serif}
-button{min-height:44px;padding:0 18px;border-radius:12px;border:0;background:var(--accent);color:var(--ink);cursor:pointer}
-button.ghost{background:transparent;color:var(--on);border:1.5px solid rgba(255,255,255,.35)}
-button:disabled{opacity:.45;cursor:default}
-button:focus-visible,input:focus-visible{outline:3px solid #fff;outline-offset:2px}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:clamp(24px,5vw,56px) 18px}
+h1{font-size:clamp(32px,5vw,46px);line-height:1.05;margin:0 0 8px}
+h2{font-size:22px;margin:0 0 10px}
+p.lead{color:var(--mute);margin:0 0 28px}
+.cols{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px;align-items:start}
+@media(max-width:820px){.cols{grid-template-columns:minmax(0,1fr)}}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+a.g{display:block;background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:16px;color:inherit;text-decoration:none}
+a.g:hover,a.g:focus-visible{border-color:var(--acc)}
+a.g h3{margin:0 0 6px;font-size:19px}
+a.g p{margin:0;color:var(--mute);font-size:15px}
+.box{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:16px}
+.tabs{display:flex;gap:6px;margin-bottom:10px}
+button{font:600 15px Archivo,system-ui,sans-serif;min-height:44px;padding:0 16px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.go{background:var(--acc);border-color:var(--acc);color:#fff}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+label{display:grid;gap:4px;font-weight:600;margin-bottom:10px}
+input{font:16px Archivo,system-ui,sans-serif;min-height:44px;border-radius:10px;border:1.5px solid var(--line);padding:0 12px;background:var(--bg);color:var(--ink)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.msg{min-height:1.4em;margin:8px 0 0;font-weight:600}
+.bad{color:var(--acc)}
+.small{color:var(--mute);font-size:14px}
+ol.rk{margin:0;padding-left:28px}
+ol.rk li{padding:5px 0;border-bottom:1px solid var(--line)}
+ol.rk li.me{background:var(--hi);font-weight:700}
+.pts{float:right;font-variant-numeric:tabular-nums}
+table{width:100%;border-collapse:collapse;font-size:15px}
+td{padding:5px 0;border-bottom:1px solid var(--line)}
+td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+footer{margin-top:32px;color:var(--mute);font-size:14px}
 </style>
 </head>
 <body>
-<style>
-.wrap{max-width:1240px;margin:0 auto;padding:clamp(16px,3vw,32px) max(3vw,14px)}
-h1{font-size:clamp(30px,5vw,46px);line-height:1.05;margin:0 0 6px;font-weight:800}
-h1 em{font-style:normal;color:var(--accent)}
-.sub{margin:0 0 18px;opacity:.88;max-width:70ch}
-.panel{background:rgba(0,0,0,.22);border-radius:18px;padding:20px;max-width:620px;display:grid;gap:14px}
-.panel label{display:grid;gap:6px;font-weight:600}
-.panel input{min-height:46px;border-radius:10px;border:0;padding:0 12px;color:var(--ink);background:#fff}
-.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
-.row>label{flex:1 1 180px}
-.code{font:800 clamp(40px,8vw,60px)/1 Archivo,sans-serif;letter-spacing:.08em;color:var(--accent)}
-.seats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.seat{background:rgba(255,255,255,.1);border-radius:12px;padding:10px 12px;min-height:52px;display:flex;align-items:center;gap:8px}
-.seat.empty{border:2px dashed rgba(255,255,255,.3);background:transparent;opacity:.75}
-.small{font-size:14px;opacity:.85}
-.warn{background:rgba(255,107,107,.18);border-left:4px solid var(--bad);padding:12px 14px;border-radius:8px}
-.warn a{color:var(--accent)}
-</style>
-<div class="wrap" id="top">
-  <h1>Carrera de <em>control</em></h1>
-  <p class="sub">Cuatro estudiantes registrados resuelven el mismo desafío al mismo tiempo. Cada ronda sale un desafío al azar de los juegos del sitio. El primero en resolverlo gana 100 puntos, el segundo 60, el tercero 30 y el último no puntúa. Cada revisión equivocada resta 20. Son 5 rondas y todo suma a tu total.</p>
-
-  <section id="vNo" class="panel" hidden>
-    <div class="warn">La carrera es solo para estudiantes registrados. <a href="../">Inicia sesión o regístrate en la página de inicio</a> y vuelve aquí.</div>
-  </section>
-
-  <section id="vLobby" class="panel" hidden>
-    <p style="margin:0" id="hiTxt"></p>
-    <div class="row"><button id="create">Crear sala</button></div>
-    <div class="row"><label>Código de sala<input id="codeIn" maxlength="6" placeholder="Ej. k7p2" autocapitalize="off"></label><button id="join" class="ghost">Unirme</button></div>
-    <p class="small" style="margin:0">Quien crea la sala la dirige: debe mantener la página abierta hasta el final.</p>
-    <p class="small" id="lobbyMsg" style="margin:0"></p>
-  </section>
-
-  <section id="vWait" class="panel" hidden>
-    <div>Código de la sala</div>
-    <div class="code" id="codeOut"></div>
-    <p class="small" style="margin:0">Compártelo. La carrera arranca sola cuando estén los 4 jugadores.</p>
-    <div class="seats" id="waitSeats"></div>
-    <div class="row"><button id="startNow" class="ghost" hidden>Empezar ya</button><button id="leave1" class="ghost">Salir</button></div>
-    <p class="small" id="waitNote" style="margin:0"></p>
-  </section>
-</div>
-
-<style>
-#vGame{padding-top:10px}
-.score{display:grid;grid-template-columns:auto repeat(4,minmax(0,1fr));gap:8px;align-items:stretch;margin-bottom:10px}
-@media(max-width:700px){.score{grid-template-columns:repeat(2,minmax(0,1fr))}.score .rinfo{grid-column:1/-1}}
-.rinfo{background:rgba(0,0,0,.3);border-radius:12px;padding:6px 14px;display:flex;flex-direction:column;justify-content:center}
-.rinfo b{font-size:20px;line-height:1.1}
-.lane{background:rgba(0,0,0,.25);border-radius:12px;padding:6px 12px;border:2px solid transparent;display:flex;flex-direction:column;justify-content:center}
-.lane.me{border-color:rgba(255,255,255,.35)}
-.lane.done{border-color:var(--good)}
-.lane.gone{opacity:.45}
-.lane b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.lane .pts{font-variant-numeric:tabular-nums;font-size:20px;font-weight:800;color:var(--accent)}
-.lane .st{font-size:13px;opacity:.9}
-.stage{position:relative;background:#fbfbf8;border-radius:14px;overflow:hidden;height:calc(100vh - 190px);min-height:520px}
-.stage iframe{border:0;width:100%;height:100%;display:block;background:#fbfbf8}
-.over{position:absolute;inset:0;background:rgba(8,40,30,.92);display:grid;place-items:center;text-align:center;padding:20px}
-.over h2{font-size:clamp(26px,4vw,38px);margin:0 0 10px}
-.over table{margin:10px auto 16px;border-collapse:collapse;min-width:min(420px,90vw)}
-.over td{padding:6px 10px;border-bottom:1px solid rgba(255,255,255,.15);text-align:left}
-.over td.n{text-align:right;font-variant-numeric:tabular-nums}
-.over .me td{color:var(--accent);font-weight:700}
-.timer{font-variant-numeric:tabular-nums}
-</style>
-<section id="vGame" class="wrap" hidden>
-  <div class="score" id="score"></div>
-  <div class="stage">
-    <iframe id="frame" title="Desafío de la ronda"></iframe>
-    <div class="over" id="over" hidden><div id="overBody"></div></div>
+<main>
+  <h1>Juegos de control automático</h1>
+  <p class="lead">Material didáctico de la Escuela de Electrónica, Universidad Don Bosco. Con una sola cuenta, los puntos de todos los juegos suman a la tabla general.</p>
+  <div class="cols">
+    <section>
+      <div class="grid">
+        <a class="g" href="emparejar/"><h3>Plan S: empareja</h3><p>Une sistemas (polos y G(s)) con su respuesta al escalón en desafíos continuos.</p></a>
+        <a class="g" href="carrera/"><h3>Carrera (4 jugadores)</h3><p>Cuatro estudiantes resuelven el mismo desafío a la vez: el primero gana más puntos.</p></a>
+        <a class="g" href="plan-s-en-linea/"><h3>Plan S en línea</h3><p>Juego de cartas multijugador de 2 a 4 personas, cada una en su dispositivo.</p></a>
+        <a class="g" href="realimentacion/"><h3>Ponle la realimentación</h3><p>Dibuja la realimentación en diagramas con los módulos del laboratorio.</p></a>
+        <a class="g" href="nivel/"><h3>Cierra el lazo</h3><p>Cablea la realimentación sobre esquemas del laboratorio: nivel, velocidad, posición y Elemento PT2.</p></a>
+      </div>
+    </section>
+    <aside>
+      <div class="box" id="acc">
+        <div id="out">
+          <h2>Tu cuenta</h2>
+          <div class="tabs" role="group" aria-label="Acceso"><button id="tIn" aria-pressed="true">Iniciar sesión</button><button id="tUp" aria-pressed="false">Registrarme</button></div>
+          <label id="lName" hidden>Nombre para la tabla<input id="fName" maxlength="40" autocomplete="name" placeholder="Ej. Ana López"></label>
+          <label>Correo<input id="fMail" type="email" autocomplete="email"></label>
+          <label>Contraseña<input id="fPass" type="password" autocomplete="current-password" placeholder="Mínimo 6 caracteres"></label>
+          <button id="bAuth" class="go">Entrar</button>
+          <p class="msg" id="aMsg" aria-live="polite"></p>
+          <p class="small" style="margin:6px 0 0">Te registras una sola vez; la sesión queda abierta en todos los juegos de este sitio.</p>
+        </div>
+        <div id="in" hidden>
+          <h2 id="hello"></h2>
+          <p style="margin:0 0 8px"><b id="myTot">–</b> puntos acumulados · <span id="myPos"></span></p>
+          <table id="byGame" aria-label="Tus puntos por juego"></table>
+          <p style="margin:12px 0 0"><button id="bOut">Cerrar sesión</button></p>
+        </div>
+        <p class="small" id="noCfg" hidden>La tabla de récords no está configurada (falta comun/config.js). Los juegos funcionan en modo práctica.</p>
+      </div>
+      <div class="box">
+        <h2>Tabla general</h2>
+        <ol class="rk" id="rk"></ol>
+        <p class="small" id="rkNote" style="margin:8px 0 0"></p>
+      </div>
+    </aside>
   </div>
-</section>
-
+  <footer>Oscar Wenceslao Rivas y Néstor Lozano</footer>
+</main>
 <script>
 {
-const $=id=>document.getElementById(id),C=window.CUENTA,SB=C?C.sb:null;
-const rnd=n=>{const a='abcdefghjkmnpqrstuvwxyz23456789';let s='';for(let i=0;i<n;i++)s+=a[Math.floor(Math.random()*a.length)];return s};
-const ROUNDS=5,LIMIT=180,PAUSE=6,ERR=20,MAXP=4;
-const PTS={1:[100],2:[100,0],3:[100,50,0],4:[100,60,30,0]};
-const GAMES=[['emparejar','Empareja sistemas con su respuesta'],['realimentacion','Ponle la realimentación'],['nivel','Cierra el lazo']];
-const MY=rnd(12),T0=Date.now();
-let user=null,ch=null,code='',isHost=false,S=null,offset=0,loaded='',sent={},saved={},beat=null,tick=null,peers=[],hostPeer=null,hostGone=false;
-
-function show(v){['vNo','vLobby','vWait'].forEach(x=>$(x).hidden=x!==v);$('vGame').hidden=v!=='vGame';$('top').hidden=v==='vGame'}
-
-// ---------- red: canal de Supabase Realtime por sala ----------
-function joinRoom(name){return new Promise((resolve,reject)=>{
-  const c=SB.channel(name,{config:{broadcast:{self:false},presence:{key:MY}}});
-  c.on('presence',{event:'sync'},()=>{const st=c.presenceState();peers=Object.entries(st).map(([k,a])=>({peer:k,...(a[a.length-1]||{})})).filter(p=>typeof p.name==='string').sort((a,b)=>(a.t||0)-(b.t||0));onPeers()});
-  c.on('broadcast',{event:'state'},({payload})=>{if(isHost||!payload||!payload.S)return;const h=peers.find(p=>p.peer===payload.from);if(!h||!h.host)return;hostPeer=payload.from;hostGone=false;
-    const s=payload.S;if(S&&s.g===S.g&&s.v<S.v)return;offset=s.now-Date.now();S=s;render()});
-  c.on('broadcast',{event:'move'},({payload})=>{if(isHost&&payload)move(payload.from,payload.m)});
-  c.on('broadcast',{event:'hello'},()=>{if(isHost&&S)send()});
-  c.subscribe(async st=>{if(st==='SUBSCRIBED'){await c.track({name:C.nombre(user).slice(0,24),uid:user.id,host:isHost,t:T0});resolve(c)}else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT')reject(new Error(st))});
-})}
-const bcast=(event,payload)=>ch&&ch.send({type:'broadcast',event,payload:{from:MY,...payload}});
-
-async function enter(c,host){code=c;isHost=host;$('lobbyMsg').textContent='Conectando…';
-  try{ch=await joinRoom('carrera-'+code)}catch(e){$('lobbyMsg').textContent='No se pudo conectar. Intenta de nuevo.';return}
-  $('codeOut').textContent=code;show('vWait');
-  if(isHost){S={g:rnd(6),v:1,phase:'wait',seats:[],r:0,tot:{}};clearInterval(beat);beat=setInterval(()=>{if(S)send()},5000);clearInterval(tick);tick=setInterval(hostTick,1000)}
-  else bcast('hello',{});
-  onPeers()}
-async function leave(){clearInterval(beat);clearInterval(tick);try{if(ch)await SB.removeChannel(ch)}catch(e){}ch=null;S=null;loaded='';$('frame').src='about:blank';show('vLobby')}
-
-function onPeers(){
-  if(!isHost&&hostPeer&&S&&S.phase!=='wait'&&!peers.some(p=>p.peer===hostPeer)){hostGone=true;render()}
-  if(isHost)checkGone();
-  if(isHost&&S&&S.phase==='wait'&&peers.length>=MAXP)start();
-  if(isHost&&S)send();else renderWait()}
-
-// ---------- motor de la carrera (lo ejecuta quien creó la sala) ----------
-// --- jugadores que salen de la sala ---
-const active=()=>S.seats.filter(s=>!(S.gone||{})[s.peer]);
-function checkGone(){if(!S||S.phase==='wait'||S.phase==='fin')return;S.gone=S.gone||{};let ch=false;
-  S.seats.forEach(s=>{if(s.peer!==MY&&!peers.some(p=>p.peer===s.peer)&&!S.gone[s.peer]){S.gone[s.peer]=true;ch=true}});
-  if(!ch)return;
-  if(active().length<=1){S.phase='fin';S.abandon=true;S.last=S.last||{};send();return}
-  if(S.phase==='round'&&S.fin.filter(p=>!S.gone[p]).length>=active().length-1)return endRound();
-  send()}
-function send(){if(!S)return;S.v++;S.now=Date.now();bcast('state',{S});render()}
-function start(){if(!isHost||!S||S.phase!=='wait')return;const ps=peers.slice(0,MAXP);if(ps.length<2)return;
-  S.seats=ps.map(p=>({peer:p.peer,name:p.name}));S.tot={};S.seats.forEach(s=>S.tot[s.peer]=0);S.r=0;newRound()}
-function newRound(){S.r++;const g=GAMES[Math.floor(Math.random()*GAMES.length)];
-  S.phase='round';S.ch={game:g[0],title:g[1],seed:rnd(8)};S.deadline=Date.now()+LIMIT*1000;S.fin=[];S.err={};S.last=null;send()}
-function endRound(){const n=active().length,tab=PTS[n]||PTS[4],last={};
-  S.seats.forEach(s=>{const i=S.fin.indexOf(s.peer);const place=i>=0?(tab[i]||0):0;last[s.peer]=place-ERR*(S.err[s.peer]||0);S.tot[s.peer]+=last[s.peer]});
-  S.last=last;S.phase=S.r>=ROUNDS?'fin':'pausa';S.pauseEnd=Date.now()+PAUSE*1000;send()}
-function hostTick(){if(!S)return;
-  if(S.phase==='round'&&Date.now()>S.deadline)endRound();
-  else if(S.phase==='pausa'&&Date.now()>S.pauseEnd)newRound();
-  render()}
-function move(peer,m){if(!S||!m||S.phase!=='round'||m.r!==S.r||!S.seats.some(s=>s.peer===peer))return;
-  if(m.t==='done'&&!S.fin.includes(peer)){S.fin.push(peer);if(S.fin.filter(p=>!(S.gone||{})[p]).length>=Math.max(1,active().length-1))return endRound();send()}
-  else if(m.t==='err'){S.err[peer]=(S.err[peer]||0)+1;send()}}
-function act(m){if(isHost)move(MY,m);else bcast('move',{m})}
-$('startNow').onclick=start;
-
-// ---------- mensajes del desafío (iframe) ----------
-window.addEventListener('message',e=>{if(e.source!==$('frame').contentWindow||!e.data||!e.data.carrera||!S||S.phase!=='round')return;
-  if(e.data.tipo==='resuelto'){if(sent['d'+S.r])return;sent['d'+S.r]=1;act({t:'done',r:S.r})}
-  if(e.data.tipo==='error')act({t:'err',r:S.r})});
-
-// ---------- pantalla ----------
-const nameOf=p=>(S.seats.find(s=>s.peer===p)||{}).name||'—';
-function renderWait(){const box=$('waitSeats');box.innerHTML='';
-  for(let i=0;i<MAXP;i++){const p=peers[i];const d=document.createElement('div');d.className='seat'+(p?'':' empty');
-    d.textContent=p?(p.name+(p.host?' · dirige':'')+(p.peer===MY?' (tú)':'')):'Esperando jugador…';box.append(d)}
-  const faltan=Math.max(0,MAXP-peers.length);
-  $('waitNote').textContent=faltan?`Faltan ${faltan} jugador${faltan>1?'es':''}.`:(peers.length>MAXP?'La sala está llena: juegan los 4 primeros.':'¡Listos!');
-  $('startNow').hidden=!(isHost&&peers.length>=2&&peers.length<MAXP);$('startNow').textContent=`Empezar ya con ${peers.length}`}
-function render(){if(!S)return;
-  if(S.phase==='wait'){if(ch)show('vWait');renderWait();return}
-  show('vGame');const meIn=S.seats.some(s=>s.peer===MY),now=Date.now()+(isHost?0:offset);
-  // marcador
-  const sc=$('score');sc.innerHTML='';const info=document.createElement('div');info.className='rinfo';
-  const left=S.phase==='round'?Math.max(0,Math.ceil((S.deadline-now)/1000)):0;
-  info.innerHTML=`<span class="small">Ronda</span><b>${S.r}/${ROUNDS}</b><span class="small timer"></span>`;info.querySelector('.timer').textContent=S.phase==='round'?`${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}`:'';sc.append(info);
-  const gone=S.gone||{},alive=S.seats.filter(s=>!gone[s.peer]),place=p=>1+alive.filter(s=>S.tot[s.peer]>S.tot[p]).length;
-  if(meIn&&!gone[MY]){const v=document.createElement('span');v.className='small';v.textContent=`Vas ${place(MY)}.º de ${alive.length}`;info.append(v)}
-  S.seats.forEach(s=>{const d=document.createElement('div');const i=(S.fin||[]).indexOf(s.peer);d.className='lane'+(s.peer===MY?' me':'')+(i>=0&&S.phase==='round'?' done':'')+(gone[s.peer]?' gone':'');
-    const b=document.createElement('b');b.textContent=s.name+(s.peer===MY?' (tú)':'');const p=document.createElement('span');p.className='pts';p.textContent=S.tot[s.peer];
-    const st=document.createElement('span');st.className='st';st.textContent=gone[s.peer]?'salió de la sala':`${place(s.peer)}.º · `+(S.phase==='round'?(i>=0?`✓ ${i+1}.º lugar`:'resolviendo…')+((S.err||{})[s.peer]?` · ${S.err[s.peer]} error${S.err[s.peer]>1?'es':''}`:''):'');
-    d.append(b,p,st);sc.append(d)});
-  // desafío
-  const key=S.r+':'+(S.ch&&S.ch.seed);
-  if(S.phase==='round'&&meIn&&loaded!==key){loaded=key;$('frame').src=`../${S.ch.game}/?carrera=1&semilla=${encodeURIComponent(S.ch.seed)}`}
-  const over=$('over'),ob=$('overBody');
-  if(hostGone&&S.phase!=='fin'){over.hidden=false;ob.innerHTML='<h2>La carrera terminó</h2><p>Quien dirigía la sala salió. Los puntos de las rondas ya terminadas están guardados en tu total.</p>';
-    const l=document.createElement('button');l.className='ghost';l.textContent='Salir';l.onclick=leave;ob.append(l);return}
-  if(S.phase==='round'){over.hidden=meIn;if(!meIn){ob.innerHTML='<h2>La sala está llena</h2><p>Estás mirando la carrera; juegan los 4 primeros.</p>'}}
-  else{over.hidden=false;ob.innerHTML='';const h=document.createElement('h2');
-    const rows=[...S.seats].sort((a,b)=>S.tot[b.peer]-S.tot[a.peer]);
-    h.textContent=S.phase==='fin'?(S.abandon?'Los demás jugadores salieron':`¡Ganó ${rows[0].name}!`):`Fin de la ronda ${S.r}`;ob.append(h);
-    const t=document.createElement('table');rows.forEach(s=>{const tr=document.createElement('tr');if(s.peer===MY)tr.className='me';
-      const a=document.createElement('td'),b=document.createElement('td'),c=document.createElement('td');a.textContent=s.name;
-      const lp=(S.last||{})[s.peer]||0;b.className='n';b.textContent=(lp>=0?'+':'')+lp;c.className='n';c.textContent=S.tot[s.peer];tr.append(a,b,c);t.append(tr)});
-    ob.append(t);const p=document.createElement('p');p.className='small';
-    p.textContent=S.phase==='fin'?'Los puntos de cada ronda ya se sumaron a tu total en la tabla general.':`Siguiente ronda en ${Math.max(0,Math.ceil((S.pauseEnd-now)/1000))} s…`;ob.append(p);
-    if(S.phase==='fin'){const r=document.createElement('div');r.className='row';r.style.justifyContent='center';
-      if(isHost){const a=document.createElement('button');a.textContent='Otra carrera con los mismos';a.onclick=()=>{S.phase='wait';S.g=rnd(6);send();onPeers()};r.append(a)}
-      const l=document.createElement('button');l.className='ghost';l.textContent='Salir';l.onclick=leave;r.append(l);ob.append(r)}}
-  // guardar mis puntos de la ronda (una vez)
-  if(meIn&&S.last&&(S.phase==='pausa'||S.phase==='fin')){const k=S.g+':'+S.r;if(!saved[k]){saved[k]=1;const mine=S.last[MY]||0;
-    C.guardar('carrera',mine,{aciertos:S.fin.includes(MY)?1:0,errores:(S.err||{})[MY]||0}).then(()=>window.__barra&&window.__barra.refrescar())}}
+const $=id=>document.getElementById(id),C=window.CUENTA,sb=C&&C.sb;
+const JUEGOS={'plans-emparejar':'Plan S: empareja','plans-en-linea':'Plan S en línea','realimentacion':'Ponle la realimentación','nivel':'Cierra el lazo','carrera':'Carrera (4 jugadores)'};
+let mode='in';
+function setMode(m){mode=m;$('tIn').setAttribute('aria-pressed',m==='in');$('tUp').setAttribute('aria-pressed',m==='up');$('lName').hidden=m!=='up';$('bAuth').textContent=m==='in'?'Entrar':'Crear cuenta';$('aMsg').textContent=''}
+$('tIn').onclick=()=>setMode('in');$('tUp').onclick=()=>setMode('up');
+function msg(t,bad){$('aMsg').textContent=t;$('aMsg').className='msg'+(bad?' bad':'')}
+function trad(m=''){if(/Invalid login/i.test(m))return 'Correo o contraseña incorrectos.';if(/already registered/i.test(m))return 'Ese correo ya tiene cuenta: inicia sesión.';
+  if(/Email not confirmed/i.test(m))return 'Falta confirmar tu correo.';if(/rate limit/i.test(m))return 'Demasiados intentos; espera un momento.';return 'No se pudo: '+m}
+$('bAuth').onclick=async()=>{const email=$('fMail').value.trim(),password=$('fPass').value,nombre=$('fName').value.trim();
+  if(!email||password.length<6)return msg('Escribe tu correo y una contraseña de al menos 6 caracteres.',true);
+  if(mode==='up'&&!nombre)return msg('Escribe el nombre que aparecerá en la tabla.',true);
+  $('bAuth').disabled=true;msg('Un momento…');
+  try{const r=mode==='up'?await sb.auth.signUp({email,password,options:{data:{nombre}}}):await sb.auth.signInWithPassword({email,password});
+    if(r.error)throw r.error;if(mode==='up'&&!r.data.session){msg('Cuenta creada. Confirma tu correo y luego inicia sesión.');setMode('in')}else msg('')}
+  catch(e){msg(trad(e.message),true)}finally{$('bAuth').disabled=false}};
+$('bOut').onclick=()=>sb.auth.signOut();
+async function pintar(u){
+  $('out').hidden=!!u||!sb;$('in').hidden=!u;$('noCfg').hidden=!!sb;
+  await ranking(u);
+  if(!u)return;
+  $('hello').textContent='Hola, '+C.nombre(u);
+  const {data:rows}=await sb.from('ranking_juego').select('juego,total,desafios').eq('user_id',u.id);
+  const t=$('byGame');t.innerHTML='';const {data:me}=await sb.from('ranking').select('total').eq('user_id',u.id).maybeSingle();const tot=me?me.total:0;$('myTot').textContent=tot;
+  Object.entries(JUEGOS).forEach(([k,n])=>{const r=(rows||[]).find(x=>x.juego===k);const tr=document.createElement('tr');const a=document.createElement('td'),b=document.createElement('td');
+    a.textContent=n;b.textContent=r?r.total:0;tr.append(a,b);t.append(tr)});
+  const {count}=await sb.from('ranking').select('user_id',{count:'exact',head:true}).gt('total',tot);
+  $('myPos').textContent=tot?`puesto ${(count||0)+1}`:'aún sin puntos';
 }
-setInterval(()=>{if(!isHost&&S&&S.phase!=='wait')render()},1000);
-
-// ---------- arranque ----------
-$('create').onclick=()=>enter(rnd(4),true);
-$('join').onclick=()=>{const c=$('codeIn').value.trim().toLowerCase();if(!/^[a-z0-9]{3,6}$/.test(c)){$('codeIn').focus();return}enter(c,false)};
-$('leave1').onclick=leave;
-if(C)C.barra('../');
-(async()=>{user=C?await C.ready:null;
-  if(!SB||!user){show('vNo');return}
-  $('hiTxt').textContent=`Hola, ${C.nombre(user)}. Crea una sala o únete con el código que te pasen.`;show('vLobby')})();
+async function ranking(u){const ol=$('rk');ol.innerHTML='';
+  if(!sb){$('rkNote').textContent='No configurada.';return}
+  if(!u){$('rkNote').textContent='Inicia sesión para ver la tabla general.';return}
+  const {data,error}=await sb.from('ranking').select('user_id,nombre,total').order('total',{ascending:false}).limit(20);
+  if(error){$('rkNote').textContent='No se pudo cargar la tabla.';return}
+  data.forEach(r=>{const li=document.createElement('li');if(r.user_id===u.id)li.className='me';const n=document.createElement('span');n.textContent=r.nombre;
+    const p=document.createElement('span');p.className='pts';p.textContent=r.total;li.append(n,p);ol.append(li)});
+  $('rkNote').textContent=data.length?'Suma de puntos en todos los juegos.':'Todavía no hay puntajes.'}
+if(C){C.barra('./');C.onUser(pintar);C.ready.then(pintar)}else pintar(null);
 }
 </script>
 </body>
