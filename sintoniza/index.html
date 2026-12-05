@@ -1,1 +1,192 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sintoniza el PID</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Source+Serif+4:ital,wght@1,500&display=swap" rel="stylesheet">
+<style>
+/* VOICE: banco de pruebas de laboratorio: preciso, rápido de leer, con una pizca de reto.
+   IDEA: la pantalla de un osciloscopio sobre papel milimetrado, con la franja objetivo marcada.
+   PICTURE: la respuesta al escalón grande, la curva anterior en gris y la nueva en rojo, con la zona meta en verde.
+   COLOUR and TYPE: papel blanco, tinta grafito, curva carmín, meta verde; Archivo + Source Serif itálica para G(s).
+   LAYOUT: título y marcador; gráfica a la izquierda y panel de sintonía a la derecha; en celular, una columna. */
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf8,#14171a);--paper:light-dark(#ffffff,#1b1f23);--grid:light-dark(#e6ebef,#2a3138);--ink:light-dark(#1d2327,#e7ecef);--mute:light-dark(#5b666e,#9aa6ae);--tail:light-dark(#c8102e,#ff5a6e);--ok:light-dark(#1b7f4b,#4cd38c);--okbg:light-dark(rgba(27,127,75,.12),rgba(76,211,140,.14));--warn:light-dark(#b25e00,#ffb45a);--line:light-dark(#cfd6db,#38414a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,40px) max(4vw,16px);max-width:1240px;margin:0 auto}
+button{font:600 15px Archivo,system-ui,sans-serif;min-height:44px;padding:0 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer}
+button:focus-visible{outline:3px solid var(--tail);outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script src="../comun/config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="../comun/cuenta.js"></script>
+<script src="motor.js"></script>
+</head>
+<body>
+<style>
+h1{font-size:clamp(30px,4.5vw,46px);line-height:1.05;margin:0 0 8px;font-weight:800}
+h1 em{font-style:normal;color:var(--tail)}
+.lead{margin:0 0 14px;color:var(--mute);max-width:80ch}
+.hud{display:flex;flex-wrap:wrap;gap:8px 14px}
+.hud div{background:var(--paper);border:1.5px solid var(--line);border-radius:12px;padding:4px 14px}
+.hud b{font-size:22px;display:block;line-height:1.15;font-variant-numeric:tabular-nums}
+.hud span{font-size:13px;color:var(--mute)}
+</style>
+<header class="band" style="padding-bottom:10px">
+  <h1 class="solo-normal">Sintoniza el <em>PID</em></h1>
+  <p class="lead solo-normal">Cada desafío trae una planta con un controlador PID mal sintonizado. Mira la respuesta al escalón, decide qué ganancia mover y comprueba el resultado: la curva nueva solo aparece después de tu ajuste. Los ajustes que acercan la respuesta a la zona verde no cuestan nada; los que la alejan restan 20. Al meterla en la zona ganas 150, o 200 si no te equivocaste, y sale otro desafío.</p>
+  <div class="hud solo-normal" aria-live="polite">
+    <div><b id="hN">1</b><span>Desafío</span></div>
+    <div><b id="hPts">0</b><span>Puntos de esta sesión</span></div>
+    <div><b id="hErr">0</b><span>Ajustes equivocados</span></div>
+  </div>
+</header>
 
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:860px){.main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--paper);border:1.5px solid var(--line);border-radius:14px;padding:14px 16px}
+.fig{position:relative;height:clamp(300px,52vh,460px)}
+.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:5px;border-radius:2px}
+</style>
+<main class="band main" style="padding-top:0">
+  <section class="card">
+    <div class="fig"><svg id="plot" role="img" aria-label="Respuesta al escalón del lazo cerrado"></svg></div>
+    <div class="legend"><span><i style="background:var(--tail)"></i>Respuesta actual</span><span><i style="background:#9aa6ae"></i>Antes de tu último ajuste</span><span><i style="background:var(--ok);height:10px;opacity:.35"></i>Zona meta</span></div>
+  </section>
+
+<style>
+.side{display:grid;gap:14px}
+.side h2{font-size:18px;margin:0 0 4px}
+.tf{font:italic 500 19px "Source Serif 4",Georgia,serif;margin:2px 0 6px}
+.prob{font-weight:700;color:var(--warn);margin:0}
+.spec{list-style:none;margin:0;padding:0}
+.spec li{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.spec li b{white-space:nowrap}
+.spec .y{color:var(--ok)}.spec .n{color:var(--tail)}
+.gains{display:grid;grid-template-columns:auto 1fr auto auto;gap:8px 10px;align-items:center}
+.gains .nm{font:italic 500 20px "Source Serif 4",Georgia,serif}
+.gains .val{font-variant-numeric:tabular-nums;font-weight:700}
+.gains button{min-width:52px;font-size:18px}
+.fb{min-height:3.1em;margin:0}
+.fb.good{color:var(--ok)}.fb.bad{color:var(--tail)}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.go{background:var(--tail);border-color:var(--tail);color:#fff}
+.big{font-size:clamp(28px,5vw,40px);font-weight:800;line-height:1;color:var(--ok)}
+</style>
+  <aside class="side">
+    <section class="card">
+      <h2 id="plName"></h2>
+      <div class="tf">G(s) = <span id="plTf"></span></div>
+      <p class="prob" id="prob"></p>
+    </section>
+    <section class="card">
+      <h2>Meta</h2>
+      <ul class="spec" id="spec"></ul>
+    </section>
+    <section class="card">
+      <h2>Ganancias del PID</h2>
+      <div class="gains" id="gains"></div>
+      <p class="fb" id="fb" aria-live="polite"></p>
+      <div class="acts"><button id="hint" class="solo-normal">Pista (el desafío vale 50)</button><button id="next" class="go" hidden>Siguiente desafío</button></div>
+      <div class="big" id="win" hidden></div>
+    </section>
+  </aside>
+</main>
+
+<script>
+{
+const $=id=>document.getElementById(id),S=window.SINT,C=window.CUENTA;
+const OK=150,PERFECT=50,BAD=20,HINTPTS=50;
+const NOM={kp:'K<sub>p</sub>',ki:'K<sub>i</sub>',kd:'K<sub>d</sub>'};
+const IDEA={'kp+':'Más Kp: responde más rápido, pero sube el sobrepaso.','kp-':'Menos Kp: más suave y con menos sobrepaso, pero más lento.',
+  'ki+':'Más Ki: elimina el error final, pero agrega sobrepaso y oscilación lenta.','ki-':'Menos Ki: menos oscilación lenta, pero tarda más en quitar el error.',
+  'kd+':'Más Kd: amortigua y reduce el sobrepaso (y amplifica el ruido).','kd-':'Menos Kd: menos amortiguamiento, más sobrepaso.'};
+let D=null,pl=null,n=null,cur=null,prev=null,m=null,errs=0,errTot=0,num=0,session=0,done=false,usedHint=false;
+
+function sim(nn){const r=S.simular(pl,S.ganancias(pl,nn));return {r,m:S.metricas(pl,r)}}
+function newChallenge(){
+  num++;const before=D&&D.planta+D.defecto;for(let i=0;i<10;i++){D=S.nuevoDesafio();if(D.planta+D.defecto!==before)break}pl=S.PLANTAS.find(p=>p.id===D.planta);n={...D.ini};errs=0;done=false;usedHint=false;prev=null;
+  const s=sim(n);cur=s.r;m=s.m;
+  $('plName').textContent=pl.nombre;$('plTf').textContent=pl.tf;
+  $('prob').textContent='Problema: '+S.DEFECTOS.find(d=>d.id===D.defecto).txt+'.';
+  $('fb').textContent='¿Qué ganancia mueves primero?';$('fb').className='fb';$('next').hidden=true;$('win').hidden=true;$('hint').disabled=false;
+  renderAll();
+}
+function hud(){$('hN').textContent=num;$('hPts').textContent=session;$('hErr').textContent=errTot}
+const fmt=(v,d=1)=>isFinite(v)?v.toFixed(d):'∞';
+function renderSpec(){const t=D.meta,ul=$('spec');ul.innerHTML='';
+  const rows=[[`Sobrepaso ≤ ${t.mp} %`,m.inestable?'inestable':fmt(m.mp,0)+' %',!m.inestable&&m.mp<=t.mp],
+    [`Asentamiento (2 %) ≤ ${t.ts} s`,m.inestable?'—':(isFinite(m.ts)?fmt(m.ts)+' s':'no se asienta'),!m.inestable&&m.ts<=t.ts],
+    ['Error final ≤ 2 %',m.inestable?'—':fmt(m.ess)+' %',!m.inestable&&m.ess<=2]];
+  rows.forEach(([a,b,ok])=>{const li=document.createElement('li');const x=document.createElement('span');x.textContent=a;const y=document.createElement('b');y.className=ok?'y':'n';y.textContent=(ok?'✓ ':'✗ ')+b;li.append(x,y);ul.append(li)})}
+function renderGains(){const g=S.ganancias(pl,n),box=$('gains');box.innerHTML='';
+  ['kp','ki','kd'].forEach(k=>{if(k==='kd'&&!pl.base.kd)return;
+    const a=document.createElement('span');a.className='nm';a.innerHTML=NOM[k];
+    const v=document.createElement('span');v.className='val';v.textContent=n[k]===null?'apagado':g[k].toFixed(2);
+    const up=document.createElement('button');up.textContent='▲';up.setAttribute('aria-label','Subir '+k.toUpperCase());up.disabled=done;up.onclick=()=>ajustar(k,1);
+    const dn=document.createElement('button');dn.textContent='▼';dn.setAttribute('aria-label','Bajar '+k.toUpperCase());dn.disabled=done||n[k]===null;dn.onclick=()=>ajustar(k,-1);
+    box.append(a,v,up,dn)});
+  if(!pl.base.kd){const p=document.createElement('p');p.className='fb';p.style.gridColumn='1/-1';p.style.color='var(--mute)';p.textContent='Para esta planta basta un PI (sin derivativo).';box.append(p)}}
+function renderAll(){renderSpec();renderGains();draw();hud()}
+
+function ajustar(k,dir){if(done)return;const n2=S.mover(n,k,dir);if(JSON.stringify(n2)===JSON.stringify(n))return;
+  const d0=S.distancia(m,D.meta),s=sim(n2),d1=S.distancia(s.m,D.meta),m0=m;
+  prev=cur;cur=s.r;n=n2;m=s.m;
+  const name=k==='kp'?'Kp':k==='ki'?'Ki':'Kd',verb=dir>0?'Subiste':'Bajaste';
+  const cambio=m.inestable?'¡el sistema se volvió inestable!':`sobrepaso ${fmt(m0.mp,0)} → ${fmt(m.mp,0)} %, asentamiento ${isFinite(m0.ts)?fmt(m0.ts):'∞'} → ${isFinite(m.ts)?fmt(m.ts):'∞'} s, error final ${fmt(m0.ess)} → ${fmt(m.ess)} %`;
+  if(S.cumple(m,D.meta))return solved(`${verb} ${name}: ${cambio}.`);
+  if(d1>d0+1e-6){errs++;errTot++;session-=BAD;$('fb').className='fb bad';$('fb').textContent=`${verb} ${name}: ${cambio}. Te alejaste de la meta (−${BAD}). ${IDEA[k+(dir>0?'+':'-')]}`;
+    if(C){C.avisar('error');save(-BAD,0,1)}}
+  else{$('fb').className='fb';$('fb').textContent=`${verb} ${name}: ${cambio}. Vas bien. ${IDEA[k+(dir>0?'+':'-')]}`}
+  renderAll()}
+function solved(txt){done=true;
+  if(C&&C.carrera){C.avisar('resuelto');$('fb').className='fb good';$('fb').textContent=txt+' ¡Dentro de la zona meta! Espera a que terminen los demás…';renderAll();return}
+  const pts=usedHint?HINTPTS:OK+(errs?0:PERFECT);session+=pts;
+  $('fb').className='fb good';$('fb').textContent=txt+' ¡Dentro de la zona meta!';$('win').hidden=false;$('win').textContent='+'+pts+(errs||usedHint?'':' (sin errores)');
+  $('next').hidden=false;$('hint').disabled=true;renderAll();save(pts,1,errs);setTimeout(()=>$('next').focus(),50)}
+async function save(pts,ac,er){if(!C)return;const r=await C.guardar('sintoniza',pts,{aciertos:ac,errores:er});if(window.__barra)window.__barra.refrescar();
+  if(r.motivo==='sin-sesion'&&pts>0){const p=document.createElement('p');p.className='fb';p.style.color='var(--mute)';p.textContent='Modo práctica: inicia sesión en la página de inicio para que cuente en la tabla.';$('fb').after(p)}}
+$('hint').onclick=()=>{if(done)return;usedHint=true;let best=null;
+  for(const k of ['kp','ki','kd'])for(const dir of [1,-1]){if(k==='kd'&&!pl.base.kd)continue;const n2=S.mover(n,k,dir);if(JSON.stringify(n2)===JSON.stringify(n))continue;
+    const d=S.distancia(S.metricas(pl,S.simular(pl,S.ganancias(pl,n2))),D.meta);if(!best||d<best.d)best={d,k,dir}}
+  $('fb').className='fb';$('fb').textContent=`Pista: prueba ${best.dir>0?'subir':'bajar'} ${best.k==='kp'?'Kp':best.k==='ki'?'Ki':'Kd'}. Este desafío ahora vale ${HINTPTS} puntos.`};
+$('next').onclick=newChallenge;
+
+// ---------- gráfica ----------
+const svg=$('plot');
+function draw(){if(!D)return;const W=svg.clientWidth,H=svg.clientHeight;if(!W||!H)return;
+  const L=46,R=12,T=12,B=34,w=W-L-R,h=H-T-B,Tt=pl.T;
+  let ymax=1.6;for(const ys of [cur,prev])if(ys)for(const v of ys.ys)if(v>ymax)ymax=Math.min(2.2,v+0.1);
+  const X=t=>L+t/Tt*w,Y=v=>T+(1-(Math.max(-0.2,Math.min(ymax,v))+0.2)/(ymax+0.2))*h;
+  let g='';
+  const tstep=Tt<=8?1:2;for(let t=0;t<=Tt+1e-9;t+=tstep)g+=`<line x1="${X(t)}" y1="${T}" x2="${X(t)}" y2="${T+h}" stroke="var(--grid)"/>${W>420||t%(2*tstep)===0?`<text x="${X(t)}" y="${T+h+18}" text-anchor="middle" font-size="12" fill="var(--mute)">${t}</text>`:''}`;
+  for(let v=0;v<=ymax+1e-9;v+=0.2)g+=`<line x1="${L}" y1="${Y(v)}" x2="${L+w}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${v.toFixed(1)}</text>`;
+  const mt=D.meta,zone=`<rect x="${X(mt.ts)}" y="${Y(1.02)}" width="${X(Tt)-X(mt.ts)}" height="${Y(0.98)-Y(1.02)}" fill="var(--ok)" opacity=".28"/>
+    <line x1="${X(0)}" y1="${Y(1+mt.mp/100)}" x2="${X(Tt)}" y2="${Y(1+mt.mp/100)}" stroke="var(--ok)" stroke-dasharray="6 4" stroke-width="1.6"/>
+    <line x1="${X(mt.ts)}" y1="${T}" x2="${X(mt.ts)}" y2="${T+h}" stroke="var(--ok)" stroke-dasharray="6 4" stroke-width="1.6"/>
+    <text x="${X(Tt)-4}" y="${Y(1+mt.mp/100)-6}" text-anchor="end" font-size="12" fill="var(--ok)" font-weight="700">máx. ${mt.mp} %</text>
+    <text x="${X(mt.ts)+4}" y="${T+14}" font-size="12" fill="var(--ok)" font-weight="700">t ≤ ${mt.ts} s</text>`;
+  const path=r=>{const ys=r.ys,N=ys.length-1,step=Math.max(1,Math.floor(N/600));let d='';for(let i=0;i<=N;i+=step)d+=(i?'L':'M')+X(i*r.dt).toFixed(1)+' '+Y(ys[i]).toFixed(1);return d};
+  svg.innerHTML=`${g}${zone}<line x1="${L}" y1="${Y(1)}" x2="${L+w}" y2="${Y(1)}" stroke="var(--mute)" stroke-dasharray="3 3"/>
+    <line x1="${L}" y1="${Y(0)}" x2="${L+w}" y2="${Y(0)}" stroke="var(--ink)" stroke-width="1"/>
+    ${prev?`<path d="${path(prev)}" fill="none" stroke="#9aa6ae" stroke-width="2"/>`:''}
+    <path d="${path(cur)}" fill="none" stroke="var(--tail)" stroke-width="2.6"/>
+    <text x="${L+w}" y="${T+h+30}" text-anchor="end" font-size="12" fill="var(--mute)">t (s)</text>
+    <text x="${L+6}" y="${T+12}" font-size="12" fill="var(--mute)">y(t)</text>`}
+const ro=new ResizeObserver(draw);ro.observe(svg);
+
+newChallenge();
+if(C)C.barra('../');
+}
+</script>
+</body>
+</html>
