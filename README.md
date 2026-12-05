@@ -7,6 +7,7 @@ Juegos didácticos para estudiantes de Sistemas de Control Automático (Escuela 
 | `realimentacion/` | Ponle la realimentación: dibujar la rama de realimentación en diagramas de bloques con los módulos del laboratorio (3 niveles) | Sí |
 | `nivel/` | Cierra el lazo: cablear la realimentación sobre esquemas del laboratorio (nivel, velocidad, posición angular y Elemento PT2) | Sí |
 | `emparejar/` | Plan S: empareja: unir sistemas con su respuesta al escalón en desafíos continuos; tabla de récords con puntos acumulados | Sí |
+| `sintoniza/` | Sintoniza el PID: ajustar Kp, Ki y Kd mirando la respuesta al escalón hasta meterla en la zona meta (Elemento PT2, tanque y motor–generador) | Sí |
 | `carrera/` | Carrera (4 jugadores): solo registrados; sala de espera, arranca al llegar a 4; 5 rondas con desafíos al azar de Empareja, Ponle la realimentación y Cierra el lazo; 100/60/30/0 según el orden de llegada, −20 por error | Sí (usa Supabase Realtime) |
 | `plan-s-en-linea/` | Plan S en línea: juego de cartas multijugador (polos ↔ respuesta al escalón) | Sí (usa Supabase Realtime) |
 
@@ -29,6 +30,7 @@ En todos los juegos los aciertos suman, los errores restan y al resolver un desa
 | Plan S: empareja | 100 por pareja + bono por rapidez | 30 por error | Continuos (4, 5 y luego 6 parejas) |
 | Plan S en línea | 20 por acierto, 100 al ganador | 10 por respuesta equivocada | Una partida tras otra |
 | Ponle la realimentación | 100 por cada rama de realimentación (×1.5 con ojos vendados) | 20 por revisión equivocada | Continuos, 6 diagramas al azar |
+| Sintoniza el PID | 150 por desafío (200 sin errores; 50 si se usó la pista) | 20 por cada ajuste que aleja la respuesta de la meta | Continuos |
 | Carrera (4 jugadores) | 100 / 60 / 30 / 0 según el orden en que se resuelve cada ronda | 20 por revisión equivocada | 5 rondas por carrera |
 | Cierra el lazo | 150 por esquema resuelto (×1.5 con ojos vendados) | 20 por revisión equivocada | Continuos: nivel, velocidad, posición y PT2, con bornes renumerados al azar |
 
