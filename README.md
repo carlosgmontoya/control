@@ -10,6 +10,7 @@ Juegos didácticos para estudiantes de Sistemas de Control Automático (Escuela 
 | `sintoniza/` | Sintoniza el PID: ajustar Kp, Ki y Kd mirando la respuesta al escalón hasta meterla en la zona meta (Elemento PT2, tanque y motor–generador) | Sí |
 | `carrera/` | Carrera (4 jugadores): solo registrados; sala de espera, arranca al llegar a 4; 5 rondas con desafíos al azar de Empareja, Ponle la realimentación y Cierra el lazo; 100/60/30/0 según el orden de llegada, −20 por error | Sí (usa Supabase Realtime) |
 | `plan-s-en-linea/` | Plan S en línea: juego de cartas multijugador (polos ↔ respuesta al escalón) | Sí (usa Supabase Realtime) |
+| armar-lazo/ | Arma el lazo: arrastrar las figuras de los módulos a los espacios del diagrama de bloques del control de nivel de un tanque | Sí |
 
 ## Publicar con GitHub Pages
 
