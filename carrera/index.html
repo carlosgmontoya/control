@@ -35,6 +35,7 @@ h1 em{font-style:normal;color:var(--accent)}
 .sub{margin:0 0 18px;opacity:.88;max-width:70ch}
 .panel{background:rgba(0,0,0,.22);border-radius:18px;padding:20px;max-width:620px;display:grid;gap:14px}
 .panel label{display:grid;gap:6px;font-weight:600}
+.panel select{min-height:46px;border-radius:10px;border:0;padding:0 10px;color:var(--ink);background:#fff;font:600 16px Archivo,system-ui,sans-serif}
 .panel input{min-height:46px;border-radius:10px;border:0;padding:0 12px;color:var(--ink);background:#fff}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:end}
 .row>label{flex:1 1 180px}
@@ -48,7 +49,7 @@ h1 em{font-style:normal;color:var(--accent)}
 </style>
 <div class="wrap" id="top">
   <h1>Carrera de <em>control</em></h1>
-  <p class="sub">Cuatro estudiantes registrados resuelven el mismo desafío al mismo tiempo. Cada ronda sale un desafío al azar de los juegos del sitio. El primero en resolverlo gana 100 puntos, el segundo 60, el tercero 30 y el último no puntúa. Cada revisión equivocada resta 20. Son 5 rondas y todo suma a tu total.</p>
+  <p class="sub">Cuatro estudiantes registrados resuelven el mismo desafío al mismo tiempo. Cada ronda sale un desafío al azar de los juegos del sitio (o de uno solo, si así se elige al crear la sala). El primero en resolverlo gana 100 puntos, el segundo 60, el tercero 30 y el último no puntúa. Cada revisión equivocada resta 20. Son 5 rondas y todo suma a tu total.</p>
 
   <section id="vNo" class="panel" hidden>
     <div class="warn">La carrera es solo para estudiantes registrados. <a href="../">Inicia sesión o regístrate en la página de inicio</a> y vuelve aquí.</div>
@@ -56,7 +57,7 @@ h1 em{font-style:normal;color:var(--accent)}
 
   <section id="vLobby" class="panel" hidden>
     <p style="margin:0" id="hiTxt"></p>
-    <div class="row"><button id="create">Crear sala</button></div>
+    <div class="row"><label>Desafíos de la carrera<select id="mode"><option value="">Todos los juegos, al azar</option><option value="emparejar">Solo Empareja</option><option value="realimentacion">Solo Ponle la realimentación</option><option value="nivel">Solo Cierra el lazo</option><option value="sintoniza">Solo Sintoniza el PID</option></select></label><button id="create">Crear sala</button></div>
     <div class="row"><label>Código de sala<input id="codeIn" maxlength="6" placeholder="Ej. k7p2" autocapitalize="off"></label><button id="join" class="ghost">Unirme</button></div>
     <p class="small" style="margin:0">Quien crea la sala la dirige: debe mantener la página abierta hasta el final.</p>
     <p class="small" id="lobbyMsg" style="margin:0"></p>
@@ -65,7 +66,7 @@ h1 em{font-style:normal;color:var(--accent)}
   <section id="vWait" class="panel" hidden>
     <div>Código de la sala</div>
     <div class="code" id="codeOut"></div>
-    <p class="small" style="margin:0">Compártelo. La carrera arranca sola cuando estén los 4 jugadores.</p>
+    <p class="small" style="margin:0">Compártelo. La carrera arranca sola cuando estén los 4 jugadores. <span id="modeTxt"></span></p>
     <div class="seats" id="waitSeats"></div>
     <div class="row"><button id="startNow" class="ghost" hidden>Empezar ya</button><button id="leave1" class="ghost">Salir</button></div>
     <p class="small" id="waitNote" style="margin:0"></p>
@@ -109,7 +110,7 @@ const $=id=>document.getElementById(id),C=window.CUENTA,SB=C?C.sb:null;
 const rnd=n=>{const a='abcdefghjkmnpqrstuvwxyz23456789';let s='';for(let i=0;i<n;i++)s+=a[Math.floor(Math.random()*a.length)];return s};
 const ROUNDS=5,LIMIT=180,PAUSE=6,ERR=20,MAXP=4;
 const PTS={1:[100],2:[100,0],3:[100,50,0],4:[100,60,30,0]};
-const GAMES=[['emparejar','Empareja sistemas con su respuesta'],['realimentacion','Ponle la realimentación'],['nivel','Cierra el lazo']];
+const GAMES=[['emparejar','Empareja sistemas con su respuesta'],['realimentacion','Ponle la realimentación'],['nivel','Cierra el lazo'],['sintoniza','Sintoniza el PID']];
 const MY=rnd(12),T0=Date.now();
 let user=null,ch=null,code='',isHost=false,S=null,offset=0,loaded='',sent={},saved={},beat=null,tick=null,peers=[],hostPeer=null,hostGone=false;
 
@@ -130,7 +131,7 @@ const bcast=(event,payload)=>ch&&ch.send({type:'broadcast',event,payload:{from:M
 async function enter(c,host){code=c;isHost=host;$('lobbyMsg').textContent='Conectando…';
   try{ch=await joinRoom('carrera-'+code)}catch(e){$('lobbyMsg').textContent='No se pudo conectar. Intenta de nuevo.';return}
   $('codeOut').textContent=code;show('vWait');
-  if(isHost){S={g:rnd(6),v:1,phase:'wait',seats:[],r:0,tot:{}};clearInterval(beat);beat=setInterval(()=>{if(S)send()},5000);clearInterval(tick);tick=setInterval(hostTick,1000)}
+  if(isHost){S={g:rnd(6),v:1,phase:'wait',seats:[],r:0,tot:{},mode:$('mode').value};clearInterval(beat);beat=setInterval(()=>{if(S)send()},5000);clearInterval(tick);tick=setInterval(hostTick,1000)}
   else bcast('hello',{});
   onPeers()}
 async function leave(){clearInterval(beat);clearInterval(tick);try{if(ch)await SB.removeChannel(ch)}catch(e){}ch=null;S=null;loaded='';$('frame').src='about:blank';show('vLobby')}
@@ -153,7 +154,7 @@ function checkGone(){if(!S||S.phase==='wait'||S.phase==='fin')return;S.gone=S.go
 function send(){if(!S)return;S.v++;S.now=Date.now();bcast('state',{S});render()}
 function start(){if(!isHost||!S||S.phase!=='wait')return;const ps=peers.slice(0,MAXP);if(ps.length<2)return;
   S.seats=ps.map(p=>({peer:p.peer,name:p.name}));S.tot={};S.seats.forEach(s=>S.tot[s.peer]=0);S.r=0;newRound()}
-function newRound(){S.r++;const g=GAMES[Math.floor(Math.random()*GAMES.length)];
+function newRound(){S.r++;const pool=S.mode?GAMES.filter(x=>x[0]===S.mode):GAMES;const g=pool[Math.floor(Math.random()*pool.length)];
   S.phase='round';S.ch={game:g[0],title:g[1],seed:rnd(8)};S.deadline=Date.now()+LIMIT*1000;S.fin=[];S.err={};S.last=null;send()}
 function endRound(){const n=active().length,tab=PTS[n]||PTS[4],last={};
   S.seats.forEach(s=>{const i=S.fin.indexOf(s.peer);const place=i>=0?(tab[i]||0):0;last[s.peer]=place-ERR*(S.err[s.peer]||0);S.tot[s.peer]+=last[s.peer]});
@@ -175,7 +176,7 @@ window.addEventListener('message',e=>{if(e.source!==$('frame').contentWindow||!e
 
 // ---------- pantalla ----------
 const nameOf=p=>(S.seats.find(s=>s.peer===p)||{}).name||'—';
-function renderWait(){const box=$('waitSeats');box.innerHTML='';
+function renderWait(){const box=$('waitSeats');box.innerHTML='';$('modeTxt').textContent=S&&S.mode?'Desafíos: '+GAMES.find(x=>x[0]===S.mode)[1]+'.':(S?'Desafíos de todos los juegos.':'');
   for(let i=0;i<MAXP;i++){const p=peers[i];const d=document.createElement('div');d.className='seat'+(p?'':' empty');
     d.textContent=p?(p.name+(p.host?' · dirige':'')+(p.peer===MY?' (tú)':'')):'Esperando jugador…';box.append(d)}
   const faltan=Math.max(0,MAXP-peers.length);
@@ -230,3 +231,4 @@ if(C)C.barra('../');
 </script>
 </body>
 </html>
+
