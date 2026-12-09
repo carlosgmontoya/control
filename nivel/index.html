@@ -135,24 +135,35 @@ const SYS=[
   text:'El voltaje de referencia (W%) entra al controlador PID, que mueve la bomba a través del amplificador. El convertidor P/V mide la presión en el fondo del tanque, proporcional al nivel.',
   why:'La salida del convertidor P/V (la medición del nivel) entra por la entrada − del comparador del PID: e = W − medición.',
   pts:{pv:[701,200,'la salida del convertidor P/V (la medición del nivel)',[-24,6]]}},
- {id:'velocidad',name:'Velocidad del motor',img:'esq_velocidad.png',vb:'0 200 952 334',sensor:'tacho',
-  text:'El amplificador alimenta el motor (M). En el mismo eje, el tacogenerador (n) entrega una tensión proporcional a la velocidad en el borne B.',
-  why:'La salida del tacogenerador (borne B) entra por la entrada − del comparador: se controla la velocidad.',
-  pts:{tacho:[815,378,'la salida del tacogenerador (borne B, medición de la velocidad)',[-26,-6]],
-       motorM:[808,428,'el borne del motor M: es la entrada de potencia, no una medición',[-26,20]]}},
- {id:'posicion',name:'Posición angular',img:'esq_posicion.png',vb:'0 0 952 534',sensor:'angS',
-  text:'El amplificador alimenta el motor; el sensor de ángulo, montado en su eje, entrega en S una tensión proporcional a la posición. El tacogenerador (B) mide la velocidad.',
-  why:'La salida S del sensor de ángulo entra por la entrada − del comparador: se controla la posición. El tacogenerador mide velocidad, no posición.',
-  pts:{angS:[886,170,'la salida S del sensor de ángulo (medición de la posición)',[10,6]],
-       angPot:[810,142,'el borne del potenciómetro dentro del sensor (no es la salida acondicionada)',[-26,4]],
-       tacho:[815,378,'la salida del tacogenerador: mide velocidad, no posición',[-26,-6]],
-       motorM:[808,428,'el borne del motor M: es la entrada de potencia, no una medición',[-26,20]]}},
- {id:'pt2',name:'Elemento PT2',img:'esq_pt2.png',vb:'0 200 952 334',sensor:'pt2Out',
-  text:'El Elemento PT2 simula una planta de segundo orden con dos etapas de primer orden en serie; la señal entra por A2 y sale por la derecha.',
-  why:'La salida del Elemento PT2 (después de las dos etapas) entra por la entrada − del comparador.',
-  pts:{pt2Out:[917,375,'la salida del Elemento PT2',[8,-8]],
-       pt2Mid:[831,367,'el punto entre las dos etapas: es solo la salida de la primera etapa',[-6,-12]],
-       pt2A1:[762,343,'la entrada A1 del Elemento PT2',[-24,-6]]}}
+ {id:'termico',name:'Sistema térmico',img:'esq_termico.png',vb:'0 0 948 303',w:948,h:303,sensor:'temp',own:true,
+  text:'El voltaje de referencia (W%) entra al controlador PID, que alimenta el calefactor del sistema térmico a través del amplificador de potencia. El convertidor de temperatura entrega en A una tensión proporcional a la temperatura.',
+  why:'La salida A del convertidor de temperatura (la medición) entra por la entrada − del comparador del PID: e = W − medición.',
+  pts:{uref:[318,155,'la salida −UREF…UREF del voltaje de referencia',[14,-6]],
+       p1:[394,153,'la entrada + (superior) del comparador del PID',[0,-14]],
+       p2:[393,170,'la entrada + (central) del comparador del PID, por donde entra la referencia',[-13,6]],
+       p3:[395,200,'la entrada − del comparador del PID',[11,14]],
+       gnd:[384,234,'la línea de 0 V',[12,14]],
+       err:[462,178,'la salida del comparador (la señal de error, entrada del PID)',[0,-14]],
+       pOut:[570,178,'la salida del controlador PID',[0,-14]],
+       aOut:[731,200,'la salida del amplificador de potencia (va al calefactor)',[2,18]],
+       heat:[844,178,'el borne del calefactor: es la entrada de potencia, no una medición',[2,18]],
+       temp:[929,209,'la salida A del convertidor de temperatura (la medición)',[0,20]]}}
+,
+ {id:'electrico',name:'Sistema eléctrico (velocidad)',img:'esq_electrico.png',vb:'0 0 800 255',w:800,h:255,sensor:'tacho',own:true,
+  text:'El voltaje de referencia (W%) entra al módulo sumador; su salida pasa por el controlador P y el amplificador de potencia, que alimenta el motor M. En el mismo eje, el tacogenerador (n) entrega en el borne B una tensión proporcional a la velocidad; G es el generador.',
+  why:'La salida B del tacogenerador (la medición de la velocidad) entra por la entrada − del sumador: e = W − medición.',
+  pts:{uref:[263,132,'la salida −UREF…UREF del voltaje de referencia',[12,-6]],
+       p1:[318.5,104.7,'la entrada + (superior) del sumador',[-12,4]],
+       p2:[319.5,120.3,'la segunda entrada + del sumador',[-12,4]],
+       p2b:[320,138,'la tercera entrada + del sumador',[-12,4]],
+       p3:[317,170.5,'la entrada − del sumador',[-12,6]],
+       sumOut:[366.7,154,'la salida del sumador (la señal de error)',[0,-10]],
+       pOut:[470,153,'la salida del controlador P',[0,-10]],
+       aOut:[591.7,169.7,'la salida del amplificador de potencia (va al motor)',[0,16]],
+       motorM:[671.7,176.3,'el borne del motor M: es la entrada de potencia, no una medición',[-12,10]],
+       tacho:[676,135.7,'la salida B del tacogenerador (la medición de la velocidad)',[12,-6]],
+       gen:[660.7,114.7,'el borne del generador G: no es la medición que se realimenta',[-12,-4]],
+       gnd:[368.3,198,'la línea de 0 V',[0,16]]}}
 ];
 let sys=null,P={},num={},wires=[],draw=null,blind=false,toastT,usedSol=false,solved=false,errs=0,n=0,session=0,errTot=0,lastSys=null;
 const el=(tag,a,p)=>{const e=document.createElementNS(NS,tag);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
@@ -161,12 +172,12 @@ const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i
 function newChallenge(){
   n++;const pool=SYS.filter(s=>s.id!==lastSys);sys=pool[Math.floor(Math.random()*pool.length)];lastSys=sys.id;
   usedSol=false;solved=false;errs=0;wires=[];draw=null;
-  const all={...RACK,...sys.pts};P={};num={};portsG.innerHTML='';ghosts.innerHTML='';prev.setAttribute('d','');
+  const all=sys.own?sys.pts:{...RACK,...sys.pts};P={};num={};portsG.innerHTML='';ghosts.innerHTML='';prev.setAttribute('d','');
   const ids=shuf(Object.keys(all));ids.forEach((id,i)=>num[id]=i+1);
   ids.forEach(id=>{const [x,y,what,o]=all[id];el('circle',{cx:x,cy:y,r:5,class:'dot'},portsG);
     const t=el('text',{x:x+o[0],y:y+o[1],class:'num','text-anchor':'middle'},portsG);t.textContent=num[id];
     P[id]={id,x,y,what,el:el('circle',{cx:x,cy:y,r:11,class:'pt'},portsG)}});
-  $('bgimg').setAttribute('href',sys.img);svg.setAttribute('viewBox',sys.vb);
+  $('bgimg').setAttribute('href',sys.img);$('bgimg').setAttribute('width',sys.w||952);$('bgimg').setAttribute('height',sys.h||534);svg.setAttribute('viewBox',sys.vb);
   $('sysName').textContent=sys.name;$('sysText').textContent=sys.text;$('why').hidden=true;$('why').textContent=sys.why;
   $('score').textContent='—';$('score').className='big';$('msg').innerHTML='<li>Conecta la realimentación y presiona Revisar.</li>';
   $('next').hidden=true;$('chk').disabled=false;$('sol').disabled=false;render();hud();
@@ -203,8 +214,8 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')endDraw()});
 function clearCheck(){ghosts.innerHTML='';$('why').hidden=true}
 const lab=id=>`${num[id]} (${P[id].what})`;
 function diagnose(w){const S=sys.sensor,[a,b]=w,has=k=>a===k||b===k,other=k=>a===k?b:a;
-  if(has(S)&&(has('p1')||has('p2')))return `Uniste la medición ${num[S]} con ${lab(other(S))}: eso suma en vez de restar; es realimentación positiva y el sistema se dispara.`;
-  if(has(S))return `La medición ${num[S]} llegó a ${lab(other(S))}. La realimentación debe volver al comparador del PID, antes del controlador.`;
+  if(has(S)&&(has('p1')||has('p2')||has('p2b')))return `Uniste la medición ${num[S]} con ${lab(other(S))}: eso suma en vez de restar; es realimentación positiva y el sistema se dispara.`;
+  if(has(S))return `La medición ${num[S]} llegó a ${lab(other(S))}. La realimentación debe volver a ${P.p3.what}, antes del controlador.`;
   if(has('p3'))return `A la entrada − (${num.p3}) le llegó ${lab(other('p3'))}. Ahí debe entrar la medición de la salida del sistema.`;
   return `El cable ${num[a]}–${num[b]} une ${P[a].what} con ${P[b].what}: no forma parte de la realimentación.`}
 async function check(){endDraw();if(solved)return;ghosts.innerHTML='';const out=[];const S=sys.sensor;
@@ -213,7 +224,7 @@ async function check(){endDraw();if(solved)return;ghosts.innerHTML='';const out=
   if(!wires.length){toast('Primero dibuja al menos un cable.');return}
   if(ok&&!extra&&window.CUENTA&&CUENTA.carrera){solved=true;CUENTA.avisar('resuelto');out.push(['good','¡Correcto! Espera a que terminen los demás…']);show(out);$('chk').disabled=true;$('why').hidden=false;return}
   if(ok&&!extra){solved=true;let pts=usedSol?0:Math.round(OK*(blind?1.5:1));
-    out.push(['good',`¡Correcto! ${num[S]} con ${num.p3}: ${P[S].what} entra restando al comparador del PID.`]);
+    out.push(['good',`¡Correcto! ${num[S]} con ${num.p3}: ${P[S].what} entra por ${P.p3.what}.`]);
     if(usedSol)out.push(['meh','Viste la solución: este desafío no suma puntos.']);
     $('score').textContent=pts?`+${pts}`:'0';$('score').className='big good';$('why').hidden=false;
     session+=pts;hud();$('next').hidden=false;$('chk').disabled=true;$('sol').disabled=true;
