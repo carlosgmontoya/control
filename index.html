@@ -55,10 +55,10 @@ footer{margin-top:32px;color:var(--mute);font-size:14px}
         <a class="g" href="emparejar/"><h3>Plan S: empareja</h3><p>Une sistemas (polos y G(s)) con su respuesta al escalón en desafíos continuos.</p></a>
         <a class="g" href="sintoniza/"><h3>Sintoniza el PID</h3><p>Mira la respuesta al escalón, decide qué ganancia mover y métela en la zona meta.</p></a>
         <a class="g" href="carrera/"><h3>Carrera (4 jugadores)</h3><p>Cuatro estudiantes resuelven el mismo desafío a la vez: el primero gana más puntos.</p></a>
-        <a class="g" href="plano-s-en-linea/"><h3>Plan S en línea</h3><p>Juego de cartas multijugador de 2 a 4 personas, cada una en su dispositivo.</p></a>
+        <a class="g" href="plan-s-en-linea/"><h3>Plan S en línea</h3><p>Juego de cartas multijugador de 2 a 4 personas, cada una en su dispositivo.</p></a>
         <a class="g" href="realimentacion/"><h3>Ponle la realimentación</h3><p>Dibuja la realimentación en diagramas con los módulos del laboratorio.</p></a>
         <a class="g" href="nivel/"><h3>Cierra el lazo</h3><p>Cablea la realimentación sobre esquemas del laboratorio: nivel, velocidad, posición y Elemento PT2.</p></a>
-        <a class="g" href="armar-lazo/"><h3>Arma el lazo</h3><p>Arrastra las figuras de los módulos a su lugar en el diagrama de bloques del control de nivel de un tanque.</p></a>
+        <a class="g" href="armar-lazo/"><h3>Arma el lazo</h3><p>Arrastra los módulos a su lugar en el diagrama de bloques: nivel de un tanque, temperatura y velocidad de un motor.</p></a>
       </div>
     </section>
     <aside>
@@ -93,7 +93,7 @@ footer{margin-top:32px;color:var(--mute);font-size:14px}
 <script>
 {
 const $=id=>document.getElementById(id),C=window.CUENTA,sb=C&&C.sb;
-const JUEGOS={'plano-s-emparejar':'Plano S: empareja','plano-s-en-linea':'Plano S en línea','realimentacion':'Ponle la realimentación','nivel':'Cierra el lazo','sintoniza':'Sintoniza el PID','carrera':'Carrera (4 jugadores)'};
+const JUEGOS={'plans-emparejar':'Plano S: empareja','plans-en-linea':'Plano S en línea','realimentacion':'Ponle la realimentación','nivel':'Cierra el lazo','sintoniza':'Sintoniza el PID','armar-lazo':'Arma el lazo','carrera':'Carrera (4 jugadores)'};
 let mode='in';
 function setMode(m){mode=m;$('tIn').setAttribute('aria-pressed',m==='in');$('tUp').setAttribute('aria-pressed',m==='up');$('lName').hidden=m!=='up';$('bAuth').textContent=m==='in'?'Entrar':'Crear cuenta';$('aMsg').textContent=''}
 $('tIn').onclick=()=>setMode('in');$('tUp').onclick=()=>setMode('up');
