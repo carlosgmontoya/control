@@ -149,21 +149,18 @@ const SYS=[
        heat:[844,178,'el borne del calefactor: es la entrada de potencia, no una medición',[2,18]],
        temp:[929,209,'la salida A del convertidor de temperatura (la medición)',[0,20]]}}
 ,
- {id:'electrico',name:'Sistema eléctrico (velocidad)',img:'esq_electrico.png',vb:'0 0 800 255',w:800,h:255,sensor:'tacho',own:true,
-  text:'El voltaje de referencia (W%) entra al módulo sumador; su salida pasa por el controlador P y el amplificador de potencia, que alimenta el motor M. En el mismo eje, el tacogenerador (n) entrega en el borne B una tensión proporcional a la velocidad; G es el generador.',
-  why:'La salida B del tacogenerador (la medición de la velocidad) entra por la entrada − del sumador: e = W − medición.',
-  pts:{uref:[263,132,'la salida −UREF…UREF del voltaje de referencia',[12,-6]],
-       p1:[318.5,104.7,'la entrada + (superior) del sumador',[-12,4]],
-       p2:[319.5,120.3,'la segunda entrada + del sumador',[-12,4]],
-       p2b:[320,138,'la tercera entrada + del sumador',[-12,4]],
-       p3:[317,170.5,'la entrada − del sumador',[-12,6]],
-       sumOut:[366.7,154,'la salida del sumador (la señal de error)',[0,-10]],
-       pOut:[470,153,'la salida del controlador P',[0,-10]],
-       aOut:[591.7,169.7,'la salida del amplificador de potencia (va al motor)',[0,16]],
-       motorM:[671.7,176.3,'el borne del motor M: es la entrada de potencia, no una medición',[-12,10]],
-       tacho:[676,135.7,'la salida B del tacogenerador (la medición de la velocidad)',[12,-6]],
-       gen:[660.7,114.7,'el borne del generador G: no es la medición que se realimenta',[-12,-4]],
-       gnd:[368.3,198,'la línea de 0 V',[0,16]]}}
+ {id:'electrico',name:'Sistema eléctrico (velocidad)',img:'esq_electrico.png',vb:'0 0 959 292',w:959,h:292,sensor:'tacho',own:true,
+  text:'El voltaje de referencia (W%) entra por una entrada + del comparador del controlador PID (en operación P); su salida pasa por el amplificador de potencia, que alimenta el motor M. En el mismo eje, el tacogenerador (n) entrega en el borne B una tensión proporcional a la velocidad; G es el generador.',
+  why:'La salida B del tacogenerador (la medición de la velocidad) entra por la entrada − del comparador del PID: e = W − medición.',
+  pts:{uref:[303,149,'la salida −UREF…UREF del voltaje de referencia',[0,-12]],
+       p1:[378,149,'la entrada + (superior) del comparador del PID',[-12,-6]],
+       p2:[377,162,'la entrada + (central) del comparador, por donde ya entra la referencia',[-12,6]],
+       p3:[378,195,'la entrada − del comparador del PID',[-12,8]],
+       pOut:[547,173,'la salida del controlador PID',[0,-12]],
+       motorM:[811.5,200,'el borne del motor M: es la entrada de potencia, no una medición',[-12,10]],
+       tacho:[817.5,152.5,'la salida B del tacogenerador (la medición de la velocidad)',[-10,14]],
+       gen:[795.5,113,'el borne del generador G: no es la medición que se realimenta',[-12,-4]],
+       gnd:[368,227,'la línea de 0 V',[0,16]]}}
 ];
 let sys=null,P={},num={},wires=[],draw=null,blind=false,toastT,usedSol=false,solved=false,errs=0,n=0,session=0,errTot=0,lastSys=null;
 const el=(tag,a,p)=>{const e=document.createElementNS(NS,tag);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e};
