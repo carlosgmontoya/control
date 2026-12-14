@@ -56,6 +56,7 @@ a{color:var(--acc)}
     <div class="box" id="past" hidden><h2>Torneos anteriores</h2><div id="pastList"></div></div>
   </section>
   <section id="vPlay" hidden>
+    <p id="pHelp" style="margin:0 0 10px;font-weight:600"></p>
     <div class="bar">
       <div><b id="pEt"></b><span id="pGame"></span></div>
       <div class="t"><b id="pTime">5:00</b><span>Tiempo de la etapa</span></div>
@@ -81,7 +82,7 @@ async function sync(){const t0=Date.now();const {data}=await sb.rpc('hora');if(d
 // etapa actual a partir de la hora de inicio de la sesión
 function stageAt(t){if(!T||!S)return null;const st=new Date(S.inicio).getTime(),fin=new Date(S.fin).getTime();
   if(t<st)return {antes:true,falta:st-t};if(t>=fin)return {fin:true};
-  let a=st;for(let i=0;i<T.etapas.length;i++){const b=a+T.etapas[i].min*60000;if(t<b)return {i,fin_etapa:Math.min(b,fin)};a=b}return {fin:true}}
+  let a=st;for(let i=0;i<T.etapas.length;i++){const e=T.etapas[i],b=a+(e.seg!=null?e.seg*1000:e.min*60000);if(t<b)return {i,fin_etapa:Math.min(b,fin)};a=b}return {fin:true}}
 // avisa que sigo conectado a la sesión (para armar los grupos)
 function latido(){if(!S||Date.now()-lastHb<15000)return;const st=stageAt(now());if(!st||st.fin)return;lastHb=Date.now();sb.rpc('presente',{s:S.id,n:C.nombre(user)})}
 async function misPuntos(){const {data}=await sb.from('torneo_puntos').select('sesion_id,puntos').eq('torneo_id',T.id).eq('user_id',user.id);
@@ -110,7 +111,7 @@ function pintarInfo(){
   $('none').hidden=!!T;$('cur').hidden=!T;if(!T)return;
   $('tName').textContent=T.nombre;$('tMine').textContent=best;$('tSes').textContent=nSes?'('+nSes+' sesión'+(nSes>1?'es':'')+' jugada'+(nSes>1?'s':'')+')':'';
   const st=stageAt(now());const ol=$('tStages');ol.innerHTML='';
-  T.etapas.forEach((e,i)=>{const li=document.createElement('li');li.textContent=(JUEGOS[e.juego]||e.juego)+' · '+e.min+' min';
+  T.etapas.forEach((e,i)=>{const li=document.createElement('li');const sg=e.seg!=null?e.seg:Math.round(e.min*60),m=Math.floor(sg/60),x=sg%60;li.textContent=(JUEGOS[e.juego]||e.juego)+' · '+(m?m+' min':'')+(m&&x?' ':'')+(x?x+' s':'');
     if(st&&st.i!=null){if(i<st.i)li.className='done';if(i===st.i)li.className='now'}ol.append(li)});
   $('cd').hidden=true;
   if(!S||st.fin)$('tState').textContent=S?'La última sesión ya terminó. Espera a que el profesor habilite otra.':'Esperando a que el profesor habilite una sesión…';
@@ -123,6 +124,8 @@ function tick(){
   if(!play||play.ses!==S.id||play.i!==st.i)entrar(st.i,st.fin_etapa);
   $('pTime').textContent=fmt(st.fin_etapa-now())}
 function etiqueta(){const e=T.etapas[play.i];let t=JUEGOS[e.juego]||e.juego;
+  $('pHelp').textContent=(e.juego in MAQUINA&&!play.solo)?'Etapa en grupo: juegas contra otros conectados y sumas los puntos de ese juego. Si tu grupo se deshace, sigues contra la máquina.'
+    :'Resuelve todos los desafíos que puedas antes de que acabe el tiempo: +100 por cada uno resuelto, −20 por cada error. Las instrucciones del juego están arriba de cada desafío.';
   if(play.grupo)t+=' · grupo de '+play.grupo;if(play.solo)t+=' · contra la máquina';$('pGame').textContent=t}
 function entrar(i,finEtapa){const e=T.etapas[i];play={ses:S.id,i,n:0,res:0,err:0,lock:false,solo:false,grupo:0,fin:finEtapa};
   $('vInfo').hidden=true;$('vPlay').hidden=false;$('pEt').textContent='Etapa '+(i+1)+' de '+T.etapas.length;hud();

@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Plan S: empareja polos y respuestas</title>
+<title>Plano S: empareja polos y respuestas</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&family=Source+Serif+4:ital,wght@1,500&display=swap" rel="stylesheet">
 <style>
 /* VOICE: reto rápido de clase, competitivo y claro.
-   IDEA: la mesa de Plan S: cartas de polos arriba, cartas de respuesta abajo; se emparejan como en un juego de memoria a la vista.
+   IDEA: la mesa de Plano S: cartas de polos arriba, cartas de respuesta abajo; se emparejan como en un juego de memoria a la vista.
    PICTURE: el tablero de 4 + 4 cartas ocupa la pantalla; marcador y tabla de récords al lado.
    COLOUR and TYPE: paño verde de mesa, cartas blancas con los colores de familia del mazo impreso; Archivo + Source Serif itálica.
    LAYOUT: barra de marcador arriba, tablero al centro, tabla de récords debajo (o al lado en pantallas anchas). */
@@ -46,8 +46,8 @@ h1 em{font-style:normal;color:var(--accent)}
 .who{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:14px}
 </style>
 <div class="wrap">
-  <h1 class="solo-normal">Plan S: <em>empareja</em></h1>
-  <p class="sub solo-normal">Une cada sistema (sus polos en el plano s y su G(s)) con la respuesta al escalón que le corresponde. Toca un sistema y luego su respuesta. Al resolver un desafío sale otro; cada uno suma a tu total acumulado, que es el que compite en la tabla. Juega hasta que quieras terminar.</p>
+  <h1 class="solo-normal">Plano S: <em>empareja</em></h1>
+  <p class="sub">Une cada sistema (sus polos en el plano s y su G(s)) con la respuesta al escalón que le corresponde. Toca un sistema y luego su respuesta. Al resolver un desafío sale otro; cada uno suma a tu total acumulado, que es el que compite en la tabla. Juega hasta que quieras terminar.</p>
 
   <p class="panel" id="noCfg" hidden>La tabla de récords no está configurada todavía (falta llenar <b>config.js</b>). Puedes practicar, pero los puntajes no se guardan.</p>
 </div>
@@ -176,8 +176,8 @@ function curve(card){const {ys}=stepResp(card.poles,card.cat),W=120,H=86,col=CAT
   <line x1="0" y1="${sy(0)}" x2="${W}" y2="${sy(0)}" stroke="#444" stroke-width=".8"/>${one}<path d="${d}" fill="none" stroke="${col}" stroke-width="2.2"/></svg>`}
 function cardEl(id,big){const k=CARDS[id],e=document.createElement('div');e.className='card'+(big?' big':'');e.dataset.id=id;
   if(!memo[id]){if(k.kind==='P'){const {num,den}=tf(k.poles);
-      memo[id]=`<div class="hd" style="background:#263238"><span>POLOS</span><span>Plan S</span></div>${splane(k.poles)}<div class="tf">G(s) = <span class="fr"><span>${+num.toFixed(3)}</span><span>${polyTxt(den)}</span></span></div>`}
-    else{const [n,col,r]=CATS[k.cat];memo[id]=`<div class="hd" style="background:${col}"><span>RESPUESTA</span><span>Plan S</span></div><div class="nm" style="color:${col}">${n}</div>${curve(k)}<div class="rl">${r}</div>`}}
+      memo[id]=`<div class="hd" style="background:#263238"><span>POLOS</span><span>Plano S</span></div>${splane(k.poles)}<div class="tf">G(s) = <span class="fr"><span>${+num.toFixed(3)}</span><span>${polyTxt(den)}</span></span></div>`}
+    else{const [n,col,r]=CATS[k.cat];memo[id]=`<div class="hd" style="background:${col}"><span>RESPUESTA</span><span>Plano S</span></div><div class="nm" style="color:${col}">${n}</div>${curve(k)}<div class="rl">${r}</div>`}}
   e.innerHTML=memo[id];return e}
 
 

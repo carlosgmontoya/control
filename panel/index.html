@@ -141,21 +141,27 @@ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.que
   ({vTor:cargarTorneos,vPra:cargarPractica,vGen:cargarGeneral,vHis:cargarHistorial,vAdm:cargarAdmins})[b.dataset.v]()});
 
 // ---------- etapas del torneo nuevo ----------
-let ST=[{juego:'emparejar',min:5},{juego:'realimentacion',min:5},{juego:'nivel',min:5},{juego:'armar-lazo',min:5},{juego:'sintoniza',min:5}];
+// Duración de cada etapa en segundos (se guarda también en minutos, con decimales: 0:30 → 0.5 min)
+const segDe=e=>e.seg!=null?e.seg:Math.round(e.min*60);
+const dura=sg=>{const m=Math.floor(sg/60),s=sg%60;return m?(s?m+' min '+s+' s':m+' min'):s+' s'};
+let ST=[{juego:'emparejar',seg:300},{juego:'realimentacion',seg:300},{juego:'nivel',seg:300},{juego:'armar-lazo',seg:300},{juego:'sintoniza',seg:300}];
 function pintarEtapas(){const box=$('stages');box.innerHTML='';
   ST.forEach((e,i)=>{const r=document.createElement('div');r.className='row';
     r.innerHTML='<b style="width:22px">'+(i+1)+'.</b><select>'+Object.entries(JUEGOS).map(([k,n])=>'<option value="'+k+'"'+(k===e.juego?' selected':'')+'>'+n+'</option>').join('')+'</select>'+
-      '<input type="number" min="1" max="30" step="1" value="'+e.min+'" style="width:80px" aria-label="Minutos"> min'+
+      '<input type="number" min="0" max="30" step="1" value="'+Math.floor(e.seg/60)+'" style="width:70px" aria-label="Minutos"> min '+
+      '<input type="number" min="0" max="59" step="5" value="'+(e.seg%60)+'" style="width:70px" aria-label="Segundos"> s'+
       '<button aria-label="Subir">↑</button><button aria-label="Bajar">↓</button><button class="red" aria-label="Quitar">✕</button>';
-    const [sel,inp,up,dn,rm]=r.querySelectorAll('select,input,button');
-    sel.onchange=()=>{e.juego=sel.value};inp.oninput=()=>{e.min=Math.max(1,Math.min(30,Math.round(+inp.value||5)));dur()};
+    const [sel,im,is,up,dn,rm]=r.querySelectorAll('select,input,button');
+    const leer=()=>{const m=Math.max(0,Math.min(30,Math.round(+im.value||0))),s=Math.max(0,Math.min(59,Math.round(+is.value||0)));e.seg=m*60+s;dur()};
+    sel.onchange=()=>{e.juego=sel.value};im.oninput=leer;is.oninput=leer;
     up.onclick=()=>{if(i){[ST[i-1],ST[i]]=[ST[i],ST[i-1]];pintarEtapas()}};dn.onclick=()=>{if(i<ST.length-1){[ST[i+1],ST[i]]=[ST[i],ST[i+1]];pintarEtapas()}};
     rm.onclick=()=>{ST.splice(i,1);pintarEtapas()};box.append(r)});dur()}
-function dur(){$('durTot').textContent='Duración total de cada sesión: '+ST.reduce((a,e)=>a+e.min,0)+' min'}
-$('addSt').onclick=()=>{ST.push({juego:'nivel',min:5});pintarEtapas()};
+function dur(){$('durTot').textContent='Duración total de cada sesión: '+dura(ST.reduce((a,e)=>a+e.seg,0))}
+$('addSt').onclick=()=>{ST.push({juego:'nivel',seg:300});pintarEtapas()};
 $('mk').onclick=async()=>{const nombre=$('nName').value.trim();if(!nombre)return $('mkMsg').textContent='Escribe un nombre para el torneo.';
   if(!ST.length)return $('mkMsg').textContent='Agrega al menos una etapa.';
-  const {error}=await sb.from('torneos').insert({nombre,etapas:ST.map(e=>({juego:e.juego,min:e.min}))});
+  if(ST.some(e=>e.seg<10))return $('mkMsg').textContent='Cada etapa debe durar al menos 10 segundos.';
+  const {error}=await sb.from('torneos').insert({nombre,etapas:ST.map(e=>({juego:e.juego,seg:e.seg,min:+(e.seg/60).toFixed(6)}))});
   $('mkMsg').textContent=error?'No se pudo crear: '+error.message:'Torneo creado. Habilita una sesión cuando los participantes estén conectados.';
   if(!error){$('nName').value='';cargarTorneos()}};
 
@@ -183,7 +189,7 @@ async function cargarTorneos(){await sync();
     const d=document.createElement('div');d.className='tor';
     d.innerHTML='<div class="row" style="justify-content:space-between"><b style="font-size:18px">'+esc(t.nombre)+'</b>'+
       (act?'<span class="tag on">Sesión en curso · termina '+new Date(new Date(act.fin).getTime()-skew).toLocaleTimeString([], {timeStyle:'short'})+'</span>':'<span class="tag off">Sin sesión activa</span>')+'</div>'+
-      '<p class="small" style="margin:2px 0 6px">'+t.etapas.map((e,i)=>(i+1)+'. '+(JUEGOS[e.juego]||e.juego)+' ('+e.min+' min)').join(' · ')+' · '+ses.length+' sesión(es) realizadas</p>'+
+      '<p class="small" style="margin:2px 0 6px">'+t.etapas.map((e,i)=>(i+1)+'. '+(JUEGOS[e.juego]||e.juego)+' ('+dura(segDe(e))+')').join(' · ')+' · '+ses.length+' sesión(es) realizadas</p>'+
       '<div class="row"><button class="go" data-a="abrir">'+(act?'Abrir otra sesión (otro grupo)':'Habilitar sesión ahora')+'</button>'+
       (act?'<button data-a="parar">Terminar sesión</button>':'')+'<button class="red" data-a="cerrar">Cerrar torneo y publicar podio</button><button data-a="borrar">Eliminar</button></div>'+
       '<p class="msg"></p><div class="rk"></div>';

@@ -6,10 +6,10 @@ Juegos didácticos para estudiantes de Sistemas de Control Automático (Escuela 
 |---|---|---|
 | `realimentacion/` | Ponle la realimentación: dibujar la rama de realimentación en diagramas de bloques con los módulos del laboratorio (3 niveles) | Sí |
 | `nivel/` | Cierra el lazo: cablear la realimentación sobre esquemas del laboratorio (nivel, velocidad, posición angular y Elemento PT2) | Sí |
-| `emparejar/` | Plan S: empareja: unir sistemas con su respuesta al escalón en desafíos continuos; tabla de récords con puntos acumulados | Sí |
+| `emparejar/` | Plano S: empareja: unir sistemas con su respuesta al escalón en desafíos continuos; tabla de récords con puntos acumulados | Sí |
 | `sintoniza/` | Sintoniza el PID: ajustar Kp, Ki y Kd mirando la respuesta al escalón hasta meterla en la zona meta (Elemento PT2, tanque y motor–generador) | Sí |
 | `carrera/` | Carrera (4 jugadores): solo registrados; sala de espera, arranca al llegar a 4; 5 rondas con desafíos al azar de Empareja, Ponle la realimentación y Cierra el lazo; 100/60/30/0 según el orden de llegada, −20 por error | Sí (usa Supabase Realtime) |
-| `plan-s-en-linea/` | Plan S en línea: juego de cartas multijugador (polos ↔ respuesta al escalón) | Sí (usa Supabase Realtime) |
+| `plan-s-en-linea/` | Plano S en línea: juego de cartas multijugador (polos ↔ respuesta al escalón) | Sí (usa Supabase Realtime) |
 | armar-lazo/ | Arma el lazo: arrastrar las figuras de los módulos a los espacios del diagrama de bloques del control de nivel de un tanque | Sí |
 
 ## Publicar con GitHub Pages
@@ -28,8 +28,8 @@ En todos los juegos los aciertos suman, los errores restan y al resolver un desa
 
 | Juego | Suma | Resta | Desafíos |
 |---|---|---|---|
-| Plan S: empareja | 100 por pareja + bono por rapidez | 30 por error | Continuos (4, 5 y luego 6 parejas) |
-| Plan S en línea | 20 por acierto, 100 al ganador | 10 por respuesta equivocada | Una partida tras otra |
+| Plano S: empareja | 100 por pareja + bono por rapidez | 30 por error | Continuos (4, 5 y luego 6 parejas) |
+| Plano S en línea | 20 por acierto, 100 al ganador | 10 por respuesta equivocada | Una partida tras otra |
 | Ponle la realimentación | 100 por cada rama de realimentación (×1.5 con ojos vendados) | 20 por revisión equivocada | Continuos, 6 diagramas al azar |
 | Sintoniza el PID | 150 por desafío (200 sin errores; 50 si se usó la pista) | 20 por cada ajuste que aleja la respuesta de la meta | Continuos |
 | Carrera (4 jugadores) | 100 / 60 / 30 / 0 según el orden en que se resuelve cada ronda | 20 por revisión equivocada | 5 rondas por carrera |
@@ -46,7 +46,7 @@ Configuración, una sola vez:
 3. **Authentication → Sign In / Providers → Email**: desactiva **Confirm email**.
 4. Pon la Project URL y la clave publicable en `comun/config.js` (nunca la clave secreta).
 
-Plan S en línea también usa este proyecto (Supabase Realtime) para pasar las jugadas entre dispositivos; no guarda nada de la partida.
+Plano S en línea también usa este proyecto (Supabase Realtime) para pasar las jugadas entre dispositivos; no guarda nada de la partida.
 
 Limitación: los puntos se calculan en el navegador, así que alguien con conocimientos técnicos podría enviar puntajes falsos (cada registro está limitado a 1000 puntos). Puedes revisar y borrar filas en **Table Editor → scores**.
 

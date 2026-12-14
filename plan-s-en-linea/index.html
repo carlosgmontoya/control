@@ -46,7 +46,7 @@ h1 em{font-style:normal;color:var(--accent)}
 .small{font-size:14px;opacity:.8}
 </style>
 <div class="wrap">
-  <h1>Plan S <em>en línea</em></h1>
+  <h1>Plano S <em>en línea</em></h1>
   <p class="sub">Un jugador lanza un sistema (sus polos en el plano s) y los siguientes, en orden, responden con la curva al escalón que le corresponde. Gana quien se quede primero sin cartas. De 2 a 4 jugadores, cada uno en su dispositivo.</p>
 
   <section id="vLobby" class="lobby">
@@ -185,8 +185,8 @@ function curve(card){const {ys}=stepResp(card.poles,card.cat),W=120,H=86,col=CAT
   <line x1="0" y1="${sy(0)}" x2="${W}" y2="${sy(0)}" stroke="#444" stroke-width=".8"/>${one}<path d="${d}" fill="none" stroke="${col}" stroke-width="2.2"/></svg>`}
 function cardEl(id,big){const k=CARDS[id],e=document.createElement('div');e.className='card'+(big?' big':'');e.dataset.id=id;
   if(!memo[id]){if(k.kind==='P'){const {num,den}=tf(k.poles);
-      memo[id]=`<div class="hd" style="background:#263238"><span>POLOS</span><span>Plan S</span></div>${splane(k.poles)}<div class="tf">G(s) = <span class="fr"><span>${+num.toFixed(3)}</span><span>${polyTxt(den)}</span></span></div>`}
-    else{const [n,col,r]=CATS[k.cat];memo[id]=`<div class="hd" style="background:${col}"><span>RESPUESTA</span><span>Plan S</span></div><div class="nm" style="color:${col}">${n}</div>${curve(k)}<div class="rl">${r}</div>`}}
+      memo[id]=`<div class="hd" style="background:#263238"><span>POLOS</span><span>Plano S</span></div>${splane(k.poles)}<div class="tf">G(s) = <span class="fr"><span>${+num.toFixed(3)}</span><span>${polyTxt(den)}</span></span></div>`}
+    else{const [n,col,r]=CATS[k.cat];memo[id]=`<div class="hd" style="background:${col}"><span>RESPUESTA</span><span>Plano S</span></div><div class="nm" style="color:${col}">${n}</div>${curve(k)}<div class="rl">${r}</div>`}}
   e.innerHTML=memo[id];return e}
 
 // ---------- red ----------
@@ -220,7 +220,7 @@ if(window.CUENTA){CUENTA.barra('../');CUENTA.ready.then(u=>{if(u&&!$('name').val
 const TQ=window.CUENTA&&CUENTA.torneo?CUENTA.qs:null,TN=TQ?Math.min(4,Math.max(2,+TQ.get('n')||4)):0,HASTA=TQ?+TQ.get('hasta'):0;
 let soloSent=false,lastG=null,lastP=0,redeal=null;
 const solo=()=>{if(TQ&&!soloSent){soloSent=true;CUENTA.aTorneo('solo')}};
-if(TQ&&room){document.querySelectorAll('#vWait>div:first-child,#codeOut,#vWait>p.small,#leave1,#leave2,#deal,.wrap>h1,.wrap>p.sub').forEach(e=>e.hidden=true);
+if(TQ&&room){document.querySelectorAll('#vWait>div:first-child,#codeOut,#vWait>p.small,#leave1,#leave2,#deal,.wrap>h1').forEach(e=>e.hidden=true);
   $('vWait').insertAdjacentHTML('afterbegin','<h2 style="margin:0">Etapa en grupo: esperando a tu mesa…</h2>');
   CUENTA.ready.then(async u=>{if(!u)return;$('name').value=CUENTA.nombre(u).slice(0,16);await enter(TQ.get('sala'),TQ.get('host')==='1');
     // el anfitrión espera hasta 25 s a su mesa; si nadie llega, se juega contra la máquina

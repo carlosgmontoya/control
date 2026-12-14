@@ -43,12 +43,17 @@ h1 em{font-style:normal;color:var(--tail)}
 </style>
 <header class="band" style="padding-bottom:0">
   <h1 class="solo-normal">Cierra el <em>lazo</em></h1>
-  <p class="lead solo-normal">Cada desafío es un sistema del laboratorio armado, pero sin realimentación. Haz clic en un borne rojo y arrastra el cable hasta otro (o clic en uno y clic en otro). Al resolverlo sale otro sistema, con los bornes numerados de nuevo. Cada acierto suma y cada revisión equivocada resta. Toca un cable para quitarlo.</p>
+  <p class="lead">Cada desafío es un sistema del laboratorio armado, pero sin realimentación. Haz clic en un borne rojo y arrastra el cable hasta otro (o clic en uno y clic en otro). Al resolverlo sale otro sistema, con los bornes numerados de nuevo. Cada acierto suma y cada revisión equivocada resta. Toca un cable para quitarlo.</p>
   <div class="hud solo-normal" aria-live="polite">
     <div><b id="hN">1</b><span>Desafío</span></div>
     <div><b id="hPts">0</b><span>Puntos de esta sesión</span></div>
     <div><b id="hErr">0</b><span>Errores</span></div>
   </div>
+  <div class="card desc" style="margin:0 0 12px">
+      <h2 id="sysName"></h2>
+      <p class="note" id="sysText" style="margin-top:0"></p>
+      <p class="note" id="why" hidden></p>
+    </div>
   <div class="bar">
     <label class="tog"><input type="checkbox" id="blind"> Ojos vendados (+50 %)</label>
     <span class="sp"></span>
@@ -92,7 +97,7 @@ h1 em{font-style:normal;color:var(--tail)}
 </main>
 
 <style>
-.res{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px}
+.res{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
 @media(max-width:700px){.res{grid-template-columns:minmax(0,1fr)}}
 .card{background:var(--paper);border:1.5px solid var(--line);border-radius:14px;padding:16px 18px}
 .card h2{font-size:19px;margin:0 0 6px}
@@ -108,11 +113,6 @@ h1 em{font-style:normal;color:var(--tail)}
       <h2>Resultado</h2>
       <div class="big" id="score">—</div>
       <ul class="msg" id="msg"><li>Conecta la realimentación y presiona Revisar.</li></ul>
-    </div>
-    <div class="card">
-      <h2 id="sysName"></h2>
-      <p class="note" id="sysText" style="margin-top:0"></p>
-      <p class="note" id="why" hidden></p>
     </div>
   </div>
 </section>

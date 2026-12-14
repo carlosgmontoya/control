@@ -157,11 +157,11 @@ function checkGone(){if(!S||S.phase==='wait'||S.phase==='fin')return;S.gone=S.go
 function send(){if(!S)return;S.v++;S.now=Date.now();bcast('state',{S});render()}
 function start(){if(!isHost||!S||S.phase!=='wait')return;const ps=peers.slice(0,MAXP);if(ps.length<2)return;
   S.seats=ps.map(p=>({peer:p.peer,name:p.name}));S.tot={};S.seats.forEach(s=>S.tot[s.peer]=0);S.r=0;newRound()}
-function newRound(){const rem=TQ?(HASTA-Date.now())/1000:1e9;if(rem<25){S.phase='fin';send();return}S.r++;const pool=S.mode?GAMES.filter(x=>x[0]===S.mode):GAMES;const g=pool[Math.floor(Math.random()*pool.length)];
+function newRound(){const rem=TQ?(HASTA-Date.now())/1000:1e9;if(rem<12){S.phase='fin';send();return}S.r++;const pool=S.mode?GAMES.filter(x=>x[0]===S.mode):GAMES;const g=pool[Math.floor(Math.random()*pool.length)];
   S.phase='round';S.ch={game:g[0],title:g[1],seed:rnd(8)};S.deadline=Date.now()+Math.min(LIMIT,rem-3)*1000;S.fin=[];S.err={};S.last=null;send()}
 function endRound(){const n=active().length,tab=PTS[n]||PTS[4],last={};
   S.seats.forEach(s=>{const i=S.fin.indexOf(s.peer);const place=i>=0?(tab[i]||0):0;last[s.peer]=place-ERR*(S.err[s.peer]||0);S.tot[s.peer]+=last[s.peer]});
-  S.last=last;S.phase=(TQ?(HASTA-Date.now())/1000<25+PAUSE:S.r>=ROUNDS)?'fin':'pausa';S.pauseEnd=Date.now()+PAUSE*1000;send()}
+  S.last=last;S.phase=(TQ?(HASTA-Date.now())/1000<12+PAUSE:S.r>=ROUNDS)?'fin':'pausa';S.pauseEnd=Date.now()+PAUSE*1000;send()}
 function hostTick(){if(!S)return;
   if(S.phase==='round'&&Date.now()>S.deadline)endRound();
   else if(S.phase==='pausa'&&Date.now()>S.pauseEnd)newRound();
@@ -232,7 +232,7 @@ $('leave1').onclick=leave;
 if(C)C.barra('../');
 (async()=>{user=C?await C.ready:null;
   if(!SB||!user){show('vNo');return}
-  if(TQ){document.querySelectorAll('#vWait>div:first-child,#codeOut,#vWait>p.small,#leave1,#top>h1,#top>p.sub').forEach(e=>e.hidden=true);
+  if(TQ){document.querySelectorAll('#vWait>div:first-child,#codeOut,#vWait>p.small,#leave1,#top>h1').forEach(e=>e.hidden=true);
     await enter(TQ.get('sala'),TQ.get('host')==='1');
     $('vWait').insertAdjacentHTML('afterbegin','<h2 style="margin:0">Etapa en grupo: esperando a tu grupo…</h2>');
     // el anfitrión espera hasta 25 s a su grupo; si nadie llega, se juega contra la máquina

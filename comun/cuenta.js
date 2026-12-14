@@ -56,7 +56,7 @@
   }
 
   // Barra de navegación común: menú de juegos + quién juega, su total y su puesto.
-  const MENU = [['', 'Inicio'], ['torneo/', 'Torneo'], ['emparejar/', 'Empareja'], ['plan-s-en-linea/', 'Plan S en línea'], ['realimentacion/', 'Ponle la realimentación'], ['nivel/', 'Cierra el lazo'], ['armar-lazo/', 'Arma el lazo'], ['sintoniza/', 'Sintoniza el PID'], ['carrera/', 'Carrera (4 jugadores)']];
+  const MENU = [['', 'Inicio'], ['torneo/', 'Torneo'], ['emparejar/', 'Empareja'], ['plan-s-en-linea/', 'Plano S en línea'], ['realimentacion/', 'Ponle la realimentación'], ['nivel/', 'Cierra el lazo'], ['armar-lazo/', 'Arma el lazo'], ['sintoniza/', 'Sintoniza el PID'], ['carrera/', 'Carrera (4 jugadores)']];
   function barra(home) {
     if (CARRERA || TORNEO) return { refrescar() { } };
     home = home || '../';

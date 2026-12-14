@@ -45,8 +45,13 @@ h1 em{font-style:normal;color:var(--tail)}
 </style>
 <header class="band" style="padding-bottom:0">
   <h1 class="solo-normal">Ponle la <em>realimentación</em> al lazo</h1>
-  <p class="lead solo-normal">Como en un simulador: haz clic en un punto de conexión y arrastra; el cable sigue al mouse y se conecta al soltarlo sobre otro punto. Toca un cable rojo para borrarlo. Al resolver un diagrama sale otro: cada rama correcta suma 100 puntos y cada revisión equivocada resta 20.</p>
+  <p class="lead">Como en un simulador: haz clic en un punto de conexión y arrastra; el cable sigue al mouse y se conecta al soltarlo sobre otro punto. Toca un cable rojo para borrarlo. Al resolver un diagrama sale otro: cada rama correcta suma 100 puntos y cada revisión equivocada resta 20.</p>
   <p class="lead" style="margin-top:-8px"><span class="key"><i class="f"></i>salida (de aquí sale la señal)</span><span class="key"><i></i>entrada libre</span></p>
+  <div class="card desc" style="margin:0 0 12px">
+      <h2 id="lvname"></h2>
+      <p class="note" id="lvtext" style="margin-top:0"></p>
+      <div class="tf" id="tf" hidden></div>
+    </div>
   <div class="bar">
     <div class="seg solo-normal" role="status"><button tabindex="-1" aria-pressed="true" id="hN">Desafío 1</button><button tabindex="-1" id="hPts">0 puntos en esta sesión</button></div>
     <label class="tog"><input type="checkbox" id="blind"> Ojos vendados (+50 %)</label>
@@ -105,7 +110,7 @@ h1 em{font-style:normal;color:var(--tail)}
 </main>
 
 <style>
-.res{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:18px}
+.res{display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
 @media(max-width:700px){.res{grid-template-columns:minmax(0,1fr)}}
 .card{background:var(--paper);border:1.5px solid var(--line);border-radius:14px;padding:16px 18px}
 .card h2{font-size:19px;margin:0 0 6px}
@@ -124,11 +129,6 @@ h1 em{font-style:normal;color:var(--tail)}
       <ul class="msg" id="msg"><li>Dibuja la realimentación y presiona Revisar.</li></ul>
       <p class="note" id="best"></p>
     </div>
-    <div class="card">
-      <h2 id="lvname"></h2>
-      <p class="note" id="lvtext" style="margin-top:0"></p>
-      <div class="tf" id="tf" hidden></div>
-    </div>
   </div>
 </section>
 
@@ -139,7 +139,7 @@ const $=id=>document.getElementById(id);
 const svg=$('svg'),diag=$('diag'),ghosts=$('ghosts'),wiresG=$('wires'),portsG=$('ports'),prev=$('preview');
 const F=(x1,y1,x2,y2)=>({x1,y1,x2,y2});
 const Y0=170;
-const IMG={ref:['img/referencia.png',78],pt2:['img/pt2.png',101],tanque:['img/tanque.png',73],pres:['img/sensor_presion.png',75],motor:['img/motor.png',67],ang:['img/sensor_angulo.png',75]};
+const IMG={ref:['img/referencia.png',78],pt2:['img/pt2.png',101],tanque:['img/tanque.png',73],pres:['img/sensor_presion.png',75],motor:['img/motor.png',67],ang:['img/sensor_angulo.png',75],amp:['img/amplificador.png',86]};
 const REF={id:'R',img:'ref',src:true,cap:'Referencia W%',s:'R(s)'};
 // Módulos del laboratorio dibujados con sus bornes reales (fracciones del dibujo).
 const MOD={
@@ -148,21 +148,22 @@ const MOD={
   pc:{img:'img/controlador_p.png',w:59,h:170,align:0.558,in:0.118,out:0.956,extra:[]}
 };
 const SUM={id:'S1',mod:'sum',x:150,cap:'Sumador'},CP={id:'C',mod:'pc',x:262,cap:'Controlador P',s:'Kp'};
-const ROW=[{t:'b',id:'R'},{t:'b',id:'S1'},{t:'b',id:'C'},{t:'b',id:'G'},{t:'n',id:'Y',x:640},{t:'e',x:800,lab:'Y(s)'}];
+const ACT={id:'A',x:362,img:'amp',s:'A(s)',cap:'Actuador: amplificador'};
+const ROW=[{t:'b',id:'R'},{t:'b',id:'S1'},{t:'b',id:'C'},{t:'b',id:'A'},{t:'b',id:'G'},{t:'n',id:'Y',x:640},{t:'e',x:800,lab:'Y(s)'}];
 const LEVELS=[
- {name:'Velocidad del motor',text:'La velocidad del motor–generador vuelve directamente al módulo sumador (realimentación unitaria). El sumador tiene cuatro entradas + y una −. E(s) = R(s) − Y(s).',
-  base:240,blocks:[{...REF,x:15},SUM,CP,{id:'G',x:390,img:'motor',s:'G(s)',cap:'Motor–generador'}],row:ROW,
+ {name:'Velocidad del motor',text:'El controlador P manda su señal al amplificador de potencia (actuador), que mueve el motor. La velocidad del motor–generador vuelve directamente al módulo sumador (realimentación unitaria). El sumador tiene cuatro entradas + y una −. E(s) = R(s) − Y(s).',
+  base:240,blocks:[{...REF,x:15},SUM,CP,ACT,{id:'G',x:510,img:'motor',s:'G(s)',cap:'Motor–generador'}],row:ROW,
   req:[{a:['Y','Gout'],b:['S1m'],miss:'Falta la rama que lleva la velocidad Y(s) a la entrada − del sumador.'}],
-  tf:'T(s) = Kp·G(s) / [ 1 + Kp·G(s) ]'},
- {name:'Sistema térmico',text:'La temperatura del sistema térmico vuelve directamente al módulo sumador (realimentación unitaria). El sumador tiene cuatro entradas + y una −: elige bien por cuál entra la realimentación. E(s) = R(s) − Y(s).',
-  base:240,blocks:[{...REF,x:15},SUM,CP,{id:'G',x:390,img:'ang',s:'G(s)',cap:'Sistema térmico'}],row:ROW,
+  tf:'T(s) = Kp·A·G(s) / [ 1 + Kp·A·G(s) ]'},
+ {name:'Sistema térmico',text:'El controlador P manda su señal al amplificador de potencia (actuador), que alimenta el calefactor. La temperatura del sistema térmico vuelve directamente al módulo sumador (realimentación unitaria). El sumador tiene cuatro entradas + y una −: elige bien por cuál entra la realimentación. E(s) = R(s) − Y(s).',
+  base:240,blocks:[{...REF,x:15},SUM,CP,ACT,{id:'G',x:510,img:'ang',s:'G(s)',cap:'Sistema térmico'}],row:ROW,
   req:[{a:['Y','Gout'],b:['S1m'],miss:'Falta la rama que lleva la temperatura Y(s) a la entrada − del sumador.'}],
-  tf:'T(s) = Kp·G(s) / [ 1 + Kp·G(s) ]'},
- {name:'Nivel de tanque con sensor',text:'El nivel se mide con el sensor de presión P/U y esa medición entra al módulo sumador: E(s) = R(s) − H(s)·Y(s). Fíjate cuál lado del sensor es entrada y cuál salida, y por cuál entrada del sumador debe entrar.',
-  base:240,blocks:[{...REF,x:15},SUM,CP,{id:'G',x:390,img:'tanque',s:'G(s)',cap:'Tanque con bomba'},{id:'H',x:430,cy:385,img:'pres',rev:true,s:'H(s)',cap:'Sensor de presión P/U'}],row:ROW,
+  tf:'T(s) = Kp·A·G(s) / [ 1 + Kp·A·G(s) ]'},
+ {name:'Nivel de tanque con sensor',text:'El controlador P manda su señal al amplificador de potencia (actuador), que mueve la bomba. El nivel se mide con el sensor de presión P/U y esa medición entra al módulo sumador: E(s) = R(s) − H(s)·Y(s). Fíjate cuál lado del sensor es entrada y cuál salida, y por cuál entrada del sumador debe entrar.',
+  base:240,blocks:[{...REF,x:15},SUM,CP,ACT,{id:'G',x:510,img:'tanque',s:'G(s)',cap:'Tanque con bomba'},{id:'H',x:550,cy:385,img:'pres',rev:true,s:'H(s)',cap:'Sensor de presión P/U'}],row:ROW,
   req:[{a:['Y','Gout'],b:['Hin'],miss:'Falta llevar el nivel Y(s) a la entrada del sensor de presión.'},
        {a:['Hout'],b:['S1m'],miss:'Falta llevar la salida del sensor a la entrada − del sumador.'}],
-  tf:'T(s) = Kp·G(s) / [ 1 + Kp·G(s)·H(s) ]'}
+  tf:'T(s) = Kp·A·G(s) / [ 1 + Kp·A·G(s)·H(s) ]'}
 ];
 const OK=100,BAD=20;let nCh=0,session=0,errTot=0,solved=false;
 let usedSol=false,fails=0;
