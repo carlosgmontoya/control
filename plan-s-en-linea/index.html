@@ -216,6 +216,16 @@ room=SB?{join:name=>new Promise((resolve,reject)=>{
   setTimeout(()=>ch.subscribe(st=>{if(st==='SUBSCRIBED')resolve(api);else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT')reject(new Error(st))}),0);
 })}:null;
 if(window.CUENTA){CUENTA.barra('../');CUENTA.ready.then(u=>{if(u&&!$('name').value)$('name').value=CUENTA.nombre(u).slice(0,16)})}
+// ---------- modo torneo: la página Torneo abre esta mesa con la sala y el grupo ya armados ----------
+const TQ=window.CUENTA&&CUENTA.torneo?CUENTA.qs:null,TN=TQ?Math.min(4,Math.max(2,+TQ.get('n')||4)):0,HASTA=TQ?+TQ.get('hasta'):0;
+let soloSent=false,lastG=null,lastP=0,redeal=null;
+const solo=()=>{if(TQ&&!soloSent){soloSent=true;CUENTA.aTorneo('solo')}};
+if(TQ&&room){document.querySelectorAll('#vWait>div:first-child,#codeOut,#vWait>p.small,#leave1,#leave2,#deal,.wrap>h1,.wrap>p.sub').forEach(e=>e.hidden=true);
+  $('vWait').insertAdjacentHTML('afterbegin','<h2 style="margin:0">Etapa en grupo: esperando a tu mesa…</h2>');
+  CUENTA.ready.then(async u=>{if(!u)return;$('name').value=CUENTA.nombre(u).slice(0,16);await enter(TQ.get('sala'),TQ.get('host')==='1');
+    // el anfitrión espera hasta 25 s a su mesa; si nadie llega, se juega contra la máquina
+    setTimeout(()=>{if(isHost&&!S){if(players().length>=2)deal();else solo()}},25000);
+    setTimeout(()=>{if(!isHost&&!S)solo()},35000)})}
 if(!room){$('noRoom').hidden=false;$('create').disabled=$('join').disabled=true}
 function needName(){myName=$('name').value.trim().slice(0,16);if(!myName){$('name').focus();$('name').placeholder='Escribe tu nombre';return false}
   try{localStorage.setItem('plans-name',myName)}catch(e){}return true}
@@ -228,7 +238,9 @@ async function enter(cd,host){
   rm.on('hello',()=>{if(isHost&&S)send()});
   rm.onPeers(ch=>{me=ch.peers.find(p=>p.sameTab)?.peer||me;online=new Set(ch.peers.map(p=>p.peer));if(ch.peers.length>1)seenPeers=true;
     if(!isHost&&hostPeer&&S&&S.phase!=='lobby'&&!online.has(hostPeer))hostGone=true;
-    if(isHost)checkGone();if(isHost&&ch.joined.length&&S)send();renderWait();if(S)render()});
+    if(isHost)checkGone();if(isHost&&ch.joined.length&&S)send();
+    if(TQ&&isHost&&!S&&players().length>=TN)deal();
+    renderWait();if(S)render()});
   await rm.presence({name:myName,host:isHost});
   $('codeOut').textContent=code;show('vWait');renderWait();
   if(!isHost)rm.emit('hello',{}).catch(()=>{});
@@ -284,6 +296,9 @@ function act(mv){if(isHost)hostMove(me,mv);else rm?.emit('move',mv).catch(()=>{}
 
 // ---------- pantalla de juego ----------
 function render(){if(!S||S.phase==='lobby'){return}show('vGame');
+  // torneo: cada cambio de mis puntos se manda a la página del torneo
+  if(TQ&&S.seats.some(s=>s.peer===me)){if(lastG!==S.g){lastG=S.g;lastP=0}const p=(S.pts||{})[me]||0;if(p!==lastP){CUENTA.aTorneo('puntos',{puntos:p-lastP});lastP=p}}
+  if(TQ&&((hostGone&&S.phase!=='end')||S.abandon)){solo();$('status').textContent='Tu mesa se deshizo: sigues jugando contra la máquina…';return}
   const myHand=S.hands[me]||[],iMe=S.seats.findIndex(s=>s.peer===me),actorI=S.stage==='respond'?S.R:S.L;
   const gone=S.gone||{},alive=S.seats.filter(s=>!gone[s.peer]);
   const place=p=>1+alive.filter(s=>S.hands[s.peer].length<S.hands[p].length).length;   // menos cartas = va ganando
@@ -294,7 +309,8 @@ function render(){if(!S||S.phase==='lobby'){return}show('vGame');
   const actor=S.seats[actorI],mine=actor&&actor.peer===me;let st,hint='';
   if(hostGone&&S.phase!=='end'){st='Quien creó la mesa salió: la partida terminó. Pulsa Salir para volver.';$('status').textContent=st;$('reveal').textContent='';['act','pass','skip','again'].forEach(x=>$(x).hidden=true);$('hint').textContent='';return}
   if(S.phase==='end'){st=S.abandon?(S.winner===me?'Los demás jugadores salieron: la partida terminó y quedas como ganador.':'La partida terminó porque los demás salieron.'):(S.winner===me?'¡Ganaste! Te quedaste sin cartas.':`Ganó ${nameOf(S.winner)}.`);const mp=(S.pts&&S.pts[me])||0;if(iMe>=0)st+=` Tu resultado: ${mp>=0?'+':''}${mp} puntos (+20 por acierto, −10 por error${S.winner===me&&!S.abandon?', +100 por ganar':''}).`;
-    if(iMe>=0&&mp&&!saved.has(S.g)&&window.CUENTA){saved.add(S.g);CUENTA.guardar('plans-en-linea',mp,{aciertos:Math.min(10,Math.max(0,Math.floor(mp/20)))}).then(r=>{const t=$('reveal');t.textContent=r.ok?`${mp>=0?'+':''}${mp} puntos guardados en tu cuenta.`:(r.motivo==='sin-sesion'?'Inicia sesión en la página de inicio para que tus puntos cuenten.':'No se pudieron guardar los puntos.');if(window.__barra)window.__barra.refrescar()})}}
+    if(TQ&&isHost&&!S.abandon&&!redeal&&HASTA-Date.now()>60000)redeal=setTimeout(()=>{redeal=null;if(isHost&&S&&S.phase==='end')deal()},8000);
+    if(iMe>=0&&mp&&!saved.has(S.g)&&window.CUENTA&&!TQ){saved.add(S.g);CUENTA.guardar('plans-en-linea',mp,{aciertos:Math.min(10,Math.max(0,Math.floor(mp/20)))}).then(r=>{const t=$('reveal');t.textContent=r.ok?`${mp>=0?'+':''}${mp} puntos guardados en tu cuenta.`:(r.motivo==='sin-sesion'?'Inicia sesión en la página de inicio para que tus puntos cuenten.':'No se pudieron guardar los puntos.');if(window.__barra)window.__barra.refrescar()})}}
   else if(S.stage==='launch')st=mine?'Te toca lanzar un sistema.':`${actor.name} va a lanzar un sistema.`;
   else if(S.stage==='respond')st=mine?'Te toca responder: ¿qué respuesta tiene este sistema?':`Responde ${actor.name}.`;
   else st=mine?'Nadie respondió. Si tienes la respuesta de tu sistema, bájala; si no, pasa.':`${actor.name} decide sobre su propio sistema.`;

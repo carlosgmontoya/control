@@ -44,7 +44,7 @@ button:disabled{opacity:.5;cursor:default}
 </style></head><body><main>
 <h1 id="ttl">Arma el lazo</h1>
 <p class="s" id="sub"></p>
-<div class="hud"><div><b id="hN">1</b><span>Desafío</span></div><div><b id="hP">0</b><span>Puntos de esta sesión</span></div><div><b id="hE">0</b><span>Errores</span></div></div>
+<div class="hud solo-normal"><div><b id="hN">1</b><span>Desafío</span></div><div><b id="hP">0</b><span>Puntos de esta sesión</span></div><div><b id="hE">0</b><span>Errores</span></div></div>
 <div class="card"><svg id="dg" viewBox="0 0 1100 420" role="img" aria-label="Diagrama de bloques del lazo de control">
 <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" style="fill:var(--fg)"/></marker></defs>
 <g id="fixed"></g></svg></div>
@@ -139,11 +139,11 @@ async function check(){if(solved)return;status={};const errs=[],miss=[];
  if(!errs.length&&miss.length){res.className="in";res.innerHTML="<strong>Configuración incompleta</strong>Faltan por colocar: "+miss.join(", ")+".";return}
  if(!errs.length){solved=true;const pts=fails?OK:OK+50;session+=pts;hud();
   res.className="ok";res.innerHTML="<strong>¡Correcto! +"+pts+" puntos</strong>Lazo bien armado: "+sys.done+(fails?"":" Bono +50 por acertar sin errores.");
-  $("chk").disabled=true;$("nxt").hidden=false;$("nxt").focus();save(pts,1,fails);return}
+  $("chk").disabled=true;if(window.CUENTA&&CUENTA.carrera){CUENTA.avisar("resuelto");return}$("nxt").hidden=false;$("nxt").focus();save(pts,1,fails);return}
  fails++;errTot++;session-=BAD;hud();
  let h="<strong>Hay errores en la configuración (−"+BAD+" puntos)</strong><ul>"+errs.map(x=>"<li>"+x+"</li>").join("")+"</ul>";
  if(miss.length)h+="<div style='margin-top:6px'>Faltan por colocar: "+miss.join(", ")+".</div>";
- res.className="er";res.innerHTML=h;save(-BAD,0,1)}
+ res.className="er";res.innerHTML=h;if(window.CUENTA&&CUENTA.carrera)CUENTA.avisar("error");save(-BAD,0,1)}
 async function save(pts,ac,er){if(!window.CUENTA)return;const r=await CUENTA.guardar('armar-lazo',pts,{aciertos:ac,errores:er});
  if(!r.ok&&r.motivo==='sin-sesion'&&!res.querySelector('.pr')){const d=document.createElement('div');d.className='pr';d.style.marginTop='6px';d.textContent='Modo práctica: inicia sesión en la página de inicio para que cuente en la tabla.';res.appendChild(d)}
  if(window.__barra)window.__barra.refrescar()}

@@ -50,6 +50,12 @@ Plan S en línea también usa este proyecto (Supabase Realtime) para pasar las j
 
 Limitación: los puntos se calculan en el navegador, así que alguien con conocimientos técnicos podría enviar puntajes falsos (cada registro está limitado a 1000 puntos). Puedes revisar y borrar filas en **Table Editor → scores**.
 
+## Torneo y panel de control
+
+- **`torneo/`**: página del torneo para los estudiantes. Cuando el profesor habilita una sesión, todos los conectados juegan las mismas etapas con el mismo reloj (hora del servidor). Etapas individuales: +100 por desafío resuelto, −20 por error. Etapas en grupo (Carrera, Plano S en línea): el sistema reparte a los conectados en grupos de 2 a 4 y puntúa como en ese juego; quien queda solo o llega tarde juega contra la máquina (desafíos individuales). Los puntos del torneo van en tablas aparte del score general. Se puede jugar varias sesiones: cuenta la mejor. Al cerrar el torneo se publican los 3 primeros.
+- **`panel/`**: solo para administradores (enlace al pie de la página de inicio). Crear torneos y sus etapas, habilitar/terminar sesiones, ver conectados y ranking, cerrar torneos; práctica por estudiante y juego (desafíos, aciertos, errores, CSV); reiniciar el score general guardándolo como temporada; historial con visibilidad configurable; agregar o quitar administradores.
+- **Base de datos**: ejecutar `comun/torneo.sql` una vez en Supabase → SQL Editor (después de `comun/supabase.sql`). Se puede volver a ejecutar sin perder datos. Administradores iniciales: carlos.montoya@udb.edu.sv y carlos.montoya@docente.udb.edu.sv.
+
 ## Nota sobre los esquemas de "Cierra el lazo"
 
 `esq_nivel.png` es el esquema original del laboratorio. `esq_velocidad.png`, `esq_posicion.png` y `esq_pt2.png` se armaron con los mismos dibujos de los módulos (rack de fuente, referencia, PID y amplificador, motor–generador, sensor de ángulo y Elemento PT2). Conviene revisar que los bornes elegidos coincidan con los del montaje real: salida del tacogenerador (borne B), salida S del sensor de ángulo y salida del Elemento PT2.

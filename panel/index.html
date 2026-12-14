@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel de control · Juegos de control</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="../comun/config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="../comun/cuenta.js"></script>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf8,#14171a);--card:light-dark(#fff,#1b1f23);--ink:light-dark(#1d2327,#e7ecef);--mute:light-dark(#5b666e,#9aa6ae);--line:light-dark(#cfd6db,#38414a);--acc:#c2410c;--good:#15803d;--hi:light-dark(#fff4d6,#3a3216)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif}
+main{max-width:1200px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:clamp(28px,4vw,38px);margin:0 0 4px}
+h2{font-size:21px;margin:0 0 10px}h3{font-size:17px;margin:14px 0 6px}
+.lead{color:var(--mute);margin:0 0 16px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
+.tabs button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
+.box{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:16px}
+button{font:600 15px Archivo,system-ui,sans-serif;min-height:40px;padding:0 14px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+button.go{background:var(--acc);border-color:var(--acc);color:#fff}
+button.red{border-color:#b91c1c;color:#b91c1c}
+button:disabled{opacity:.5;cursor:default}
+input,select{font:16px Archivo,system-ui,sans-serif;min-height:40px;border-radius:10px;border:1.5px solid var(--line);padding:0 10px;background:var(--bg);color:var(--ink)}
+input[type=checkbox]{min-height:auto;width:18px;height:18px;vertical-align:middle}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+.small{color:var(--mute);font-size:14px}
+.msg{font-weight:600;min-height:1.3em;margin:6px 0 0}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto}
+.tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:13px;font-weight:700}
+.tag.on{background:var(--good);color:#fff}.tag.off{background:var(--line)}
+.ok{color:var(--good)}.bad{color:#b91c1c}
+.tor{border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;margin:10px 0}
+ul.who{margin:4px 0 0;padding-left:20px;columns:3 200px}
+details summary{cursor:pointer;font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <h1>Panel de control</h1>
+  <p class="lead">Torneos, práctica de los estudiantes, score general e historial.</p>
+  <div class="box" id="deny" hidden><h2 id="denyT">Sin acceso</h2><p id="denyP" style="margin:0"></p></div>
+  <div id="app" hidden>
+    <div class="tabs" role="group" aria-label="Secciones">
+      <button data-v="vTor" aria-pressed="true">Torneos</button><button data-v="vPra" aria-pressed="false">Práctica</button>
+      <button data-v="vGen" aria-pressed="false">Score general</button><button data-v="vHis" aria-pressed="false">Historial</button><button data-v="vAdm" aria-pressed="false">Administradores</button>
+    </div>
+
+    <section id="vTor">
+      <div class="box">
+        <h2>Conectados en la página del torneo (<span id="nWho">0</span>)</h2>
+        <p class="small" style="margin:0">Son los participantes activos: los que entrarán a la sesión que habilites.</p>
+        <ul class="who" id="who"></ul>
+      </div>
+      <div class="box">
+        <h2>Torneos abiertos</h2>
+        <div id="open"></div>
+      </div>
+      <div class="box">
+        <h2>Nuevo torneo</h2>
+        <div class="row"><input id="nName" maxlength="80" placeholder="Nombre, ej. Torneo Control I · grupo 01" style="flex:1 1 280px"></div>
+        <h3>Etapas</h3>
+        <p class="small" style="margin:0 0 6px">En las etapas en grupo (Carrera, Plano S en línea) el sistema reparte a los conectados en grupos de 2 a 4; quien queda solo o llega tarde juega contra la máquina. Cada estudiante puede jugar varias sesiones del mismo torneo: cuenta su mejor sesión.</p>
+        <div id="stages"></div>
+        <div class="row"><button id="addSt">+ Agregar etapa</button><span class="small" id="durTot"></span></div>
+        <div class="row"><button class="go" id="mk">Crear torneo</button></div>
+        <p class="msg" id="mkMsg"></p>
+      </div>
+      <div class="box">
+        <h2>Torneos cerrados</h2>
+        <div id="closed"><p class="small">Ninguno todavía.</p></div>
+      </div>
+    </section>
+
+    <section id="vPra" hidden>
+      <div class="box">
+        <h2>Práctica de los estudiantes</h2>
+        <div class="row">
+          <label><input type="checkbox" id="pHist"> Incluir lo jugado antes de reiniciar el score general</label>
+          <input id="pFind" placeholder="Buscar estudiante" style="flex:1 1 200px">
+          <button id="pCsv">Descargar CSV</button>
+        </div>
+        <p class="small">Por juego: <b>desafíos</b> registrados · <b class="ok">aciertos</b> · <b class="bad">errores</b>. En «Plano S: empareja» los aciertos son parejas.</p>
+        <div class="scroll"><table id="pTab"></table></div>
+      </div>
+    </section>
+
+    <section id="vGen" hidden>
+      <div class="box">
+        <h2>Score general actual</h2>
+        <p id="gInfo" class="small"></p>
+        <div class="scroll"><table id="gTab"></table></div>
+      </div>
+      <div class="box">
+        <h2>Reiniciar el score general</h2>
+        <p style="margin:0 0 8px">Guarda la tabla actual como una <b>temporada</b> en el historial y deja a todos en 0. La práctica anterior sigue disponible en la pestaña Práctica (marcando «Incluir lo jugado antes»).</p>
+        <div class="row"><input id="tName" maxlength="80" style="flex:1 1 280px"><button class="red" id="reset">Guardar y reiniciar</button></div>
+        <p class="msg" id="rMsg"></p>
+      </div>
+    </section>
+
+    <section id="vHis" hidden>
+      <div class="box">
+        <h2>Visibilidad</h2>
+        <label class="row"><input type="checkbox" id="hPub"> Los participantes pueden ver el historial de temporadas (en la página de inicio)</label>
+        <p class="small" style="margin:0">Además, cada temporada se puede mostrar u ocultar por separado. Los podios de los torneos cerrados siempre son visibles.</p>
+      </div>
+      <div class="box"><h2>Temporadas del score general</h2><div id="seasons"><p class="small">Todavía no has reiniciado el score general.</p></div></div>
+    </section>
+    <section id="vAdm" hidden>
+      <div class="box">
+        <h2>Administradores del panel</h2>
+        <p class="small" style="margin:0 0 8px">Usa el correo con que la persona se registró en el portal. Debe quedar al menos uno.</p>
+        <ul id="aList" style="margin:0 0 10px;padding-left:20px"></ul>
+        <div class="row"><input id="aMail" type="email" placeholder="correo@udb.edu.sv" style="flex:1 1 260px"><button class="go" id="aAdd">Agregar</button></div>
+        <p class="msg" id="aMsg"></p>
+      </div>
+    </section>
+  </div>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id),C=window.CUENTA,sb=C&&C.sb;
+const JUEGOS={'emparejar':'Plano S: empareja','realimentacion':'Ponle la realimentación','nivel':'Cierra el lazo','armar-lazo':'Arma el lazo','sintoniza':'Sintoniza el PID',
+  'carrera':'Carrera (en grupos de hasta 4)','plan-s-en-linea':'Plano S en línea (mesas de hasta 4)'};
+const NOMBRE_JUEGO={'plans-emparejar':'Plano S: empareja','plans-en-linea':'Plano S en línea','realimentacion':'Ponle la realimentación','nivel':'Cierra el lazo','armar-lazo':'Arma el lazo','sintoniza':'Sintoniza el PID','carrera':'Carrera'};
+const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fecha=d=>new Date(d).toLocaleString([], {dateStyle:'short',timeStyle:'short'});
+let skew=0;const now=()=>Date.now()+skew;
+async function sync(){const t0=Date.now();const {data}=await sb.rpc('hora');if(data)skew=new Date(data).getTime()-(t0+Date.now())/2}
+
+// ---------- pestañas ----------
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.tabs button').forEach(x=>{x.setAttribute('aria-pressed',x===b);$(x.dataset.v).hidden=x!==b});
+  ({vTor:cargarTorneos,vPra:cargarPractica,vGen:cargarGeneral,vHis:cargarHistorial,vAdm:cargarAdmins})[b.dataset.v]()});
+
+// ---------- etapas del torneo nuevo ----------
+let ST=[{juego:'emparejar',min:5},{juego:'realimentacion',min:5},{juego:'nivel',min:5},{juego:'armar-lazo',min:5},{juego:'sintoniza',min:5}];
+function pintarEtapas(){const box=$('stages');box.innerHTML='';
+  ST.forEach((e,i)=>{const r=document.createElement('div');r.className='row';
+    r.innerHTML='<b style="width:22px">'+(i+1)+'.</b><select>'+Object.entries(JUEGOS).map(([k,n])=>'<option value="'+k+'"'+(k===e.juego?' selected':'')+'>'+n+'</option>').join('')+'</select>'+
+      '<input type="number" min="1" max="30" step="1" value="'+e.min+'" style="width:80px" aria-label="Minutos"> min'+
+      '<button aria-label="Subir">↑</button><button aria-label="Bajar">↓</button><button class="red" aria-label="Quitar">✕</button>';
+    const [sel,inp,up,dn,rm]=r.querySelectorAll('select,input,button');
+    sel.onchange=()=>{e.juego=sel.value};inp.oninput=()=>{e.min=Math.max(1,Math.min(30,Math.round(+inp.value||5)));dur()};
+    up.onclick=()=>{if(i){[ST[i-1],ST[i]]=[ST[i],ST[i-1]];pintarEtapas()}};dn.onclick=()=>{if(i<ST.length-1){[ST[i+1],ST[i]]=[ST[i],ST[i+1]];pintarEtapas()}};
+    rm.onclick=()=>{ST.splice(i,1);pintarEtapas()};box.append(r)});dur()}
+function dur(){$('durTot').textContent='Duración total de cada sesión: '+ST.reduce((a,e)=>a+e.min,0)+' min'}
+$('addSt').onclick=()=>{ST.push({juego:'nivel',min:5});pintarEtapas()};
+$('mk').onclick=async()=>{const nombre=$('nName').value.trim();if(!nombre)return $('mkMsg').textContent='Escribe un nombre para el torneo.';
+  if(!ST.length)return $('mkMsg').textContent='Agrega al menos una etapa.';
+  const {error}=await sb.from('torneos').insert({nombre,etapas:ST.map(e=>({juego:e.juego,min:e.min}))});
+  $('mkMsg').textContent=error?'No se pudo crear: '+error.message:'Torneo creado. Habilita una sesión cuando los participantes estén conectados.';
+  if(!error){$('nName').value='';cargarTorneos()}};
+
+// ---------- participantes conectados (presencia) ----------
+let who={};
+function presencia(){const ch=sb.channel('torneo-sala',{config:{presence:{key:'panel-'+Math.random().toString(36).slice(2)}}});
+  ch.on('presence',{event:'sync'},()=>{who={};const st=ch.presenceState();for(const k in st){if(k.startsWith('panel-'))continue;who[k]=st[k][0].nombre}pintarWho()});
+  ch.subscribe()}
+function pintarWho(){const n=Object.values(who).sort((a,b)=>a.localeCompare(b));$('nWho').textContent=n.length;
+  $('who').innerHTML=n.length?n.map(x=>'<li>'+esc(x)+'</li>').join(''):'<li class="small" style="list-style:none">Nadie conectado en este momento.</li>'}
+
+// ---------- torneos ----------
+async function ranking(t){const {data}=await sb.rpc('ranking_torneo',{t});return data||[]}
+function tablaRanking(rows,ses){if(!rows.length)return '<p class="small">Todavía no hay puntos en este torneo.</p>';
+  const sn={};ses.forEach((s,i)=>sn[s.id]=i+1);
+  return '<div class="scroll"><table><tr><th>#</th><th>Participante</th><th>Mejor sesión</th><th class="n">Sesiones jugadas</th><th class="n">Retos</th><th class="n">Puntos</th></tr>'+
+    rows.map((r,i)=>'<tr'+(i<3?' style="font-weight:700"':'')+'><td>'+(i<3?['🥇','🥈','🥉'][i]:i+1)+'</td><td>'+esc(r.nombre)+'</td><td>'+(sn[r.sesion_id]||'–')+'</td><td class="n">'+r.sesiones+'</td><td class="n">'+r.retos+'</td><td class="n">'+r.total+'</td></tr>').join('')+'</table></div>'}
+let timer=null;
+async function cargarTorneos(){await sync();
+  const {data:ts}=await sb.from('torneos').select('*').order('created_at',{ascending:false});
+  const {data:ss}=await sb.from('sesiones').select('*').order('inicio',{ascending:true});
+  const abiertos=(ts||[]).filter(t=>t.estado==='abierto'),cerrados=(ts||[]).filter(t=>t.estado==='cerrado');
+  const box=$('open');box.innerHTML=abiertos.length?'':'<p class="small">No hay torneos abiertos. Crea uno abajo.</p>';
+  for(const t of abiertos){const ses=(ss||[]).filter(s=>s.torneo_id===t.id),act=ses.find(s=>new Date(s.fin).getTime()>now());
+    const d=document.createElement('div');d.className='tor';
+    d.innerHTML='<div class="row" style="justify-content:space-between"><b style="font-size:18px">'+esc(t.nombre)+'</b>'+
+      (act?'<span class="tag on">Sesión en curso · termina '+new Date(new Date(act.fin).getTime()-skew).toLocaleTimeString([], {timeStyle:'short'})+'</span>':'<span class="tag off">Sin sesión activa</span>')+'</div>'+
+      '<p class="small" style="margin:2px 0 6px">'+t.etapas.map((e,i)=>(i+1)+'. '+(JUEGOS[e.juego]||e.juego)+' ('+e.min+' min)').join(' · ')+' · '+ses.length+' sesión(es) realizadas</p>'+
+      '<div class="row"><button class="go" data-a="abrir">'+(act?'Abrir otra sesión (otro grupo)':'Habilitar sesión ahora')+'</button>'+
+      (act?'<button data-a="parar">Terminar sesión</button>':'')+'<button class="red" data-a="cerrar">Cerrar torneo y publicar podio</button><button data-a="borrar">Eliminar</button></div>'+
+      '<p class="msg"></p><div class="rk"></div>';
+    const m=d.querySelector('.msg');
+    d.querySelector('[data-a=abrir]').onclick=async()=>{if(act&&!confirm('Hay una sesión en curso. Se terminará y se abrirá otra para los que estén conectados. ¿Continuar?'))return;
+      const {error}=await sb.rpc('abrir_sesion',{t:t.id});m.textContent=error?'Error: '+error.message:'Sesión habilitada: empieza en 10 s para los conectados.';cargarTorneos()};
+    if(act)d.querySelector('[data-a=parar]').onclick=async()=>{const {error}=await sb.from('sesiones').update({fin:new Date(now()).toISOString()}).eq('id',act.id);m.textContent=error?'Error: '+error.message:'Sesión terminada.';cargarTorneos()};
+    d.querySelector('[data-a=cerrar]').onclick=async()=>{if(!confirm('¿Cerrar «'+t.nombre+'»? Ya no se podrán habilitar sesiones y todos verán los 3 primeros.'))return;
+      const {error}=await sb.from('torneos').update({estado:'cerrado',cerrado_at:new Date(now()).toISOString()}).eq('id',t.id);m.textContent=error?'Error: '+error.message:'';cargarTorneos()};
+    d.querySelector('[data-a=borrar]').onclick=async()=>{if(!confirm('¿Eliminar «'+t.nombre+'» con todas sus sesiones y puntos? No se puede deshacer.'))return;
+      const {error}=await sb.from('torneos').delete().eq('id',t.id);m.textContent=error?'Error: '+error.message:'';cargarTorneos()};
+    d.querySelector('.rk').innerHTML=tablaRanking(await ranking(t.id),ses);box.append(d)}
+  const cb=$('closed');cb.innerHTML=cerrados.length?'':'<p class="small">Ninguno todavía.</p>';
+  for(const t of cerrados){const ses=(ss||[]).filter(s=>s.torneo_id===t.id);const det=document.createElement('details');det.className='tor';
+    det.innerHTML='<summary>'+esc(t.nombre)+' <span class="small">· cerrado '+fecha(t.cerrado_at||t.created_at)+' · '+ses.length+' sesión(es)</span></summary><div class="rk"><p class="small">Cargando…</p></div>';
+    det.ontoggle=async()=>{if(det.open)det.querySelector('.rk').innerHTML=tablaRanking(await ranking(t.id),ses)};cb.append(det)}
+  clearTimeout(timer);if(!$('vTor').hidden)timer=setTimeout(cargarTorneos,abiertos.length?8000:30000)}
+
+// ---------- práctica ----------
+let PR=[];
+async function cargarPractica(){const {data,error}=await sb.rpc('practica',{con_historial:$('pHist').checked});
+  if(error){$('pTab').innerHTML='<tr><td>Error: '+esc(error.message)+'</td></tr>';return}PR=data||[];pintarPractica()}
+function porEstudiante(){const m=new Map();PR.forEach(r=>{if(!m.has(r.user_id))m.set(r.user_id,{nombre:r.nombre,g:{},reg:0,ac:0,er:0,ult:r.ultimo});
+  const e=m.get(r.user_id);e.g[r.juego]=r;e.reg+=r.registros;e.ac+=r.aciertos;e.er+=r.errores;if(r.ultimo>e.ult)e.ult=r.ultimo});
+  return [...m.values()].sort((a,b)=>a.nombre.localeCompare(b.nombre))}
+function pintarPractica(){const q=$('pFind').value.trim().toLowerCase(),js=[...new Set(PR.map(r=>r.juego))].sort();
+  const est=porEstudiante().filter(e=>!q||e.nombre.toLowerCase().includes(q));
+  if(!est.length){$('pTab').innerHTML='<tr><td class="small">Sin datos.</td></tr>';return}
+  $('pTab').innerHTML='<tr><th>Estudiante</th>'+js.map(j=>'<th class="n">'+esc(NOMBRE_JUEGO[j]||j)+'</th>').join('')+'<th class="n">Total</th><th>Última vez</th></tr>'+
+    est.map(e=>'<tr><td>'+esc(e.nombre)+'</td>'+js.map(j=>{const r=e.g[j];return '<td class="n">'+(r?r.registros+' · <span class="ok">'+r.aciertos+'</span> · <span class="bad">'+r.errores+'</span>':'–')+'</td>'}).join('')+
+      '<td class="n"><b>'+e.reg+' · <span class="ok">'+e.ac+'</span> · <span class="bad">'+e.er+'</span></b></td><td class="small">'+fecha(e.ult)+'</td></tr>').join('')}
+$('pHist').onchange=cargarPractica;$('pFind').oninput=pintarPractica;
+$('pCsv').onclick=()=>{const rows=[['estudiante','juego','desafios','aciertos','errores','puntos','ultima_vez']].concat(PR.map(r=>[r.nombre,NOMBRE_JUEGO[r.juego]||r.juego,r.registros,r.aciertos,r.errores,r.puntos,r.ultimo]));
+  const csv=rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+csv],{type:'text/csv'}));a.download='practica.csv';a.click()};
+
+// ---------- score general ----------
+async function cargarGeneral(){$('tName').value='Temporada hasta '+new Date().toLocaleDateString();
+  const {data}=await sb.from('ranking').select('nombre,total,desafios').order('total',{ascending:false}).limit(500);
+  const r=data||[];$('gInfo').textContent=r.length+' estudiantes con puntos.';
+  $('gTab').innerHTML=r.length?'<tr><th>#</th><th>Estudiante</th><th class="n">Desafíos</th><th class="n">Total</th></tr>'+r.map((x,i)=>'<tr><td>'+(i+1)+'</td><td>'+esc(x.nombre)+'</td><td class="n">'+x.desafios+'</td><td class="n">'+x.total+'</td></tr>').join(''):''}
+$('reset').onclick=async()=>{const n=$('tName').value.trim();if(!n)return $('rMsg').textContent='Escribe un nombre para la temporada.';
+  if(prompt('Esto deja el score general de TODOS en 0 (la tabla queda guardada en el historial). Escribe REINICIAR para confirmar.')!=='REINICIAR')return $('rMsg').textContent='Cancelado.';
+  $('reset').disabled=true;const {error}=await sb.rpc('cerrar_temporada',{n});$('reset').disabled=false;
+  $('rMsg').textContent=error?'Error: '+error.message:'Listo: guardado como «'+n+'» y score general en 0.';cargarGeneral()};
+
+// ---------- historial ----------
+async function cargarHistorial(){const {data:aj}=await sb.from('ajustes').select('valor').eq('clave','historial_publico').maybeSingle();
+  $('hPub').checked=!aj||aj.valor===true;
+  const {data:ts}=await sb.from('temporadas').select('*').order('created_at',{ascending:false});const box=$('seasons');
+  if(!ts||!ts.length){box.innerHTML='<p class="small">Todavía no has reiniciado el score general.</p>';return}box.innerHTML='';
+  for(const t of ts){const d=document.createElement('details');d.className='tor';
+    d.innerHTML='<summary>'+esc(t.nombre)+' <span class="small">· '+fecha(t.created_at)+'</span></summary><label class="row"><input type="checkbox"'+(t.publico?' checked':'')+'> Visible para los participantes</label><div class="rk"></div>';
+    d.querySelector('input').onchange=async e=>{await sb.from('temporadas').update({publico:e.target.checked}).eq('id',t.id)};
+    d.ontoggle=async()=>{if(!d.open)return;const {data:p}=await sb.from('temporada_puntajes').select('puesto,nombre,total,desafios').eq('temporada_id',t.id).order('puesto');
+      d.querySelector('.rk').innerHTML='<div class="scroll"><table><tr><th>#</th><th>Estudiante</th><th class="n">Desafíos</th><th class="n">Total</th></tr>'+(p||[]).map(x=>'<tr><td>'+x.puesto+'</td><td>'+esc(x.nombre)+'</td><td class="n">'+x.desafios+'</td><td class="n">'+x.total+'</td></tr>').join('')+'</table></div>'};
+    box.append(d)}}
+$('hPub').onchange=async e=>{await sb.from('ajustes').upsert({clave:'historial_publico',valor:e.target.checked})};
+
+// ---------- administradores ----------
+let yo='';
+async function cargarAdmins(){const {data,error}=await sb.rpc('listar_admins');const ul=$('aList');ul.innerHTML='';
+  if(error){ul.innerHTML='<li>Error: '+esc(error.message)+'</li>';return}
+  (data||[]).map(r=>typeof r==='string'?r:r.listar_admins).forEach(m=>{const li=document.createElement('li');li.className='row';li.style.display='list-item';
+    li.innerHTML=esc(m)+(m===yo?' <span class="small">(tú)</span>':'')+' <button class="red" style="min-height:30px;margin-left:8px">Quitar</button>';
+    li.querySelector('button').onclick=async()=>{if(!confirm('¿Quitar a '+m+' como administrador?'+(m===yo?' Perderás el acceso a este panel.':'')))return;
+      const {error}=await sb.rpc('quitar_admin',{correo:m});$('aMsg').textContent=error?'Error: '+error.message:'Quitado: '+m;cargarAdmins()};ul.append(li)})}
+$('aAdd').onclick=async()=>{const m=$('aMail').value.trim().toLowerCase();if(!m.includes('@'))return $('aMsg').textContent='Escribe un correo válido.';
+  const {error}=await sb.rpc('agregar_admin',{correo:m});$('aMsg').textContent=error?'Error: '+error.message:'Agregado: '+m;if(!error)$('aMail').value='';cargarAdmins()};
+
+// ---------- acceso ----------
+let quien;
+async function inicio(u){if(u&&quien===u.id)return;quien=u&&u.id;
+  if(!sb||!u){$('deny').hidden=false;$('denyT').textContent='Inicia sesión';$('denyP').innerHTML='Entra con tu cuenta en la <a href="../">página de inicio</a> y vuelve aquí.';$('app').hidden=true;return}
+  const {data,error}=await sb.rpc('es_admin');
+  if(error||!data){$('deny').hidden=false;$('denyT').textContent='Sin acceso';$('denyP').textContent=error?'Falta ejecutar comun/torneo.sql en Supabase.':'Esta cuenta no es administradora.';$('app').hidden=true;return}
+  yo=String(u.email||'').toLowerCase();$('deny').hidden=true;$('app').hidden=false;pintarEtapas();presencia();cargarTorneos()}
+if(C){C.barra('../');C.onUser(inicio);C.ready.then(inicio)}else{$('deny').hidden=false;$('denyP').textContent='Falta comun/config.js.'}
+}
+</script>
+</body>
+</html>

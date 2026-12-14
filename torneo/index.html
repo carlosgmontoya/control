@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Torneo · Juegos de control</title>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="../comun/config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="../comun/cuenta.js"></script>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf8,#14171a);--card:light-dark(#fff,#1b1f23);--ink:light-dark(#1d2327,#e7ecef);--mute:light-dark(#5b666e,#9aa6ae);--line:light-dark(#cfd6db,#38414a);--acc:#c2410c;--good:#15803d;--hi:light-dark(#fff4d6,#3a3216)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif}
+main{max-width:1200px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:clamp(28px,4vw,40px);line-height:1.1;margin:0 0 6px}
+h2{font-size:21px;margin:0 0 8px}
+.lead{color:var(--mute);margin:0 0 18px}
+.box{background:var(--card);border:1.5px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:16px}
+.small{color:var(--mute);font-size:14px}
+.big{font-size:44px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+ol.et{margin:6px 0 0;padding-left:24px}ol.et li{padding:3px 0}
+ol.et li.now{font-weight:800;color:var(--acc)}ol.et li.done{color:var(--mute);text-decoration:line-through}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:stretch;margin-bottom:10px}
+.bar>div{background:var(--card);border:1.5px solid var(--line);border-radius:12px;padding:8px 14px}
+.bar b{display:block;font-size:22px;line-height:1.15;font-variant-numeric:tabular-nums}
+.bar span{font-size:13px;color:var(--mute)}
+.bar .t b{color:var(--acc)}
+.stage{position:relative;background:#fbfbf8;border:1.5px solid var(--line);border-radius:14px;overflow:hidden;height:calc(100vh - 200px);min-height:520px}
+.stage iframe{border:0;width:100%;height:100%;display:block;background:#fbfbf8}
+.flash{position:absolute;top:10px;left:50%;transform:translateX(-50%);padding:6px 16px;border-radius:999px;font-weight:800;color:#fff;pointer-events:none;opacity:0;transition:opacity .25s}
+.flash.ok{background:var(--good);opacity:1}.flash.bad{background:#b91c1c;opacity:1}
+.pod{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0}
+.pod div{flex:1 1 120px;border:1.5px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+.pod div:first-child{border-color:#d4a017;background:var(--hi)}
+.pod b{display:block;font-size:20px}
+.cd{font-size:64px;font-weight:800;text-align:center;font-variant-numeric:tabular-nums;color:var(--acc)}
+a{color:var(--acc)}
+</style>
+</head>
+<body>
+<main>
+  <section id="vInfo">
+    <h1>Torneo</h1>
+    <p class="lead">Etapas cronometradas con los juegos del sitio. Los puntos del torneo son aparte del score general: en las etapas individuales cada desafío resuelto suma 100 y cada error resta 20; en las de grupo (Carrera, Plano S en línea) el sistema te junta con otros conectados y puntúa como en ese juego. Si juegas varias sesiones, cuenta la mejor.</p>
+    <div class="box" id="noLogin" hidden><h2>Inicia sesión</h2><p style="margin:0">Para participar entra con tu cuenta en la <a href="../">página de inicio</a> y vuelve aquí.</p></div>
+    <div class="box" id="cur" hidden>
+      <h2 id="tName"></h2>
+      <p id="tState" style="margin:0 0 6px;font-weight:600"></p>
+      <div class="cd" id="cd" hidden></div>
+      <ol class="et" id="tStages"></ol>
+      <p style="margin:12px 0 0">Tu mejor sesión en este torneo: <b id="tMine">0</b> puntos <span class="small" id="tSes"></span></p>
+    </div>
+    <div class="box" id="none" hidden><h2>No hay torneo abierto</h2><p style="margin:0" class="small">Cuando el profesor abra un torneo y habilite una sesión, aparecerá aquí. Deja esta página abierta: se actualiza sola.</p></div>
+    <div class="box" id="past" hidden><h2>Torneos anteriores</h2><div id="pastList"></div></div>
+  </section>
+  <section id="vPlay" hidden>
+    <div class="bar">
+      <div><b id="pEt"></b><span id="pGame"></span></div>
+      <div class="t"><b id="pTime">5:00</b><span>Tiempo de la etapa</span></div>
+      <div><b id="pPts">0</b><span>Puntos de esta sesión · mejor: <span id="pBest">0</span></span></div>
+      <div><b id="pRes">0</b><span>Resueltos · <span id="pErr">0</span> errores</span></div>
+    </div>
+    <div class="stage"><iframe id="frame" title="Desafío del torneo"></iframe><div class="flash" id="flash"></div></div>
+  </section>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id),C=window.CUENTA,sb=C&&C.sb;
+const JUEGOS={'emparejar':'Plano S: empareja','realimentacion':'Ponle la realimentación','nivel':'Cierra el lazo','armar-lazo':'Arma el lazo','sintoniza':'Sintoniza el PID',
+  'carrera':'Carrera (en grupo)','plan-s-en-linea':'Plano S en línea (en grupo)'};
+const INDIV=['emparejar','realimentacion','nivel','armar-lazo','sintoniza'];
+const MAQUINA={'carrera':null,'plan-s-en-linea':'emparejar'};   // juego individual cuando no hay grupo (null = uno al azar)
+const OK=100,BAD=20;
+let user=null,skew=0,T=null,S=null,cur=0,best=0,nSes=0,play=null,chan=null,lastSync=0,pastKey='',lastS=0,lastHb=0;
+const now=()=>Date.now()+skew;
+const fmt=ms=>{ms=Math.max(0,ms);const s=Math.ceil(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')};
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+async function sync(){const t0=Date.now();const {data}=await sb.rpc('hora');if(data){const t1=Date.now();skew=new Date(data).getTime()-(t0+t1)/2}lastSync=Date.now()}
+// etapa actual a partir de la hora de inicio de la sesión
+function stageAt(t){if(!T||!S)return null;const st=new Date(S.inicio).getTime(),fin=new Date(S.fin).getTime();
+  if(t<st)return {antes:true,falta:st-t};if(t>=fin)return {fin:true};
+  let a=st;for(let i=0;i<T.etapas.length;i++){const b=a+T.etapas[i].min*60000;if(t<b)return {i,fin_etapa:Math.min(b,fin)};a=b}return {fin:true}}
+// avisa que sigo conectado a la sesión (para armar los grupos)
+function latido(){if(!S||Date.now()-lastHb<15000)return;const st=stageAt(now());if(!st||st.fin)return;lastHb=Date.now();sb.rpc('presente',{s:S.id,n:C.nombre(user)})}
+async function misPuntos(){const {data}=await sb.from('torneo_puntos').select('sesion_id,puntos').eq('torneo_id',T.id).eq('user_id',user.id);
+  const by={};(data||[]).forEach(r=>by[r.sesion_id]=(by[r.sesion_id]||0)+r.puntos);
+  cur=S?(by[S.id]||0):0;nSes=Object.keys(by).length;best=Math.max(0,...Object.values(by).map(v=>Math.max(0,v)))}
+async function load(){
+  if(Date.now()-lastSync>60000)await sync();
+  const {data:ts}=await sb.from('torneos').select('*').order('created_at',{ascending:false}).limit(20);
+  T=(ts||[]).find(t=>t.estado==='abierto')||null;S=null;
+  if(T){const {data:ss}=await sb.from('sesiones').select('*').eq('torneo_id',T.id).order('inicio',{ascending:false}).limit(1);S=(ss&&ss[0])||null;await misPuntos();latido()}
+  const cerr=(ts||[]).filter(t=>t.estado==='cerrado').slice(0,5),k=cerr.map(t=>t.id).join();
+  if(k!==pastKey){pastKey=k;pintarPasados(cerr)}
+  presencia();tick()}
+async function pintarPasados(list){$('past').hidden=!list.length;const box=$('pastList');box.innerHTML='';
+  for(const t of list){const {data:p}=await sb.rpc('podio',{t:t.id});const {data:all}=await sb.rpc('ranking_torneo',{t:t.id});
+    const i=(all||[]).findIndex(r=>r.user_id===user.id);
+    const d=document.createElement('div');d.style.marginBottom='14px';
+    d.innerHTML='<b>'+esc(t.nombre)+'</b> <span class="small">'+new Date(t.cerrado_at||t.created_at).toLocaleDateString()+'</span><div class="pod">'+
+      (p||[]).map(r=>'<div>'+['🥇','🥈','🥉'][r.puesto-1]+'<b>'+esc(r.nombre)+'</b>'+r.total+' pts</div>').join('')+'</div>'+
+      '<span class="small">'+(i>=0?'Tú: puesto '+(i+1)+' de '+all.length+' con '+all[i].total+' pts (tu mejor sesión).':'No participaste en este torneo.')+'</span>';
+    box.append(d)}}
+// Quién está en esta página (lo ve el panel de control)
+function presencia(){if(chan||!user)return;chan=sb.channel('torneo-sala',{config:{presence:{key:user.id}}});
+  chan.subscribe(s=>{if(s==='SUBSCRIBED')chan.track({nombre:C.nombre(user),desde:new Date().toISOString()})})}
+function pintarInfo(){
+  $('none').hidden=!!T;$('cur').hidden=!T;if(!T)return;
+  $('tName').textContent=T.nombre;$('tMine').textContent=best;$('tSes').textContent=nSes?'('+nSes+' sesión'+(nSes>1?'es':'')+' jugada'+(nSes>1?'s':'')+')':'';
+  const st=stageAt(now());const ol=$('tStages');ol.innerHTML='';
+  T.etapas.forEach((e,i)=>{const li=document.createElement('li');li.textContent=(JUEGOS[e.juego]||e.juego)+' · '+e.min+' min';
+    if(st&&st.i!=null){if(i<st.i)li.className='done';if(i===st.i)li.className='now'}ol.append(li)});
+  $('cd').hidden=true;
+  if(!S||st.fin)$('tState').textContent=S?'La última sesión ya terminó. Espera a que el profesor habilite otra.':'Esperando a que el profesor habilite una sesión…';
+  else if(st.antes){$('tState').textContent='¡La sesión está por empezar!';$('cd').hidden=false;$('cd').textContent=Math.ceil(st.falta/1000)}}
+function tick(){
+  if(!T||!S){salir();pintarInfo();return}
+  const st=stageAt(now());
+  if(st.antes||st.fin){salir();pintarInfo();return}
+  latido();
+  if(!play||play.ses!==S.id||play.i!==st.i)entrar(st.i,st.fin_etapa);
+  $('pTime').textContent=fmt(st.fin_etapa-now())}
+function etiqueta(){const e=T.etapas[play.i];let t=JUEGOS[e.juego]||e.juego;
+  if(play.grupo)t+=' · grupo de '+play.grupo;if(play.solo)t+=' · contra la máquina';$('pGame').textContent=t}
+function entrar(i,finEtapa){const e=T.etapas[i];play={ses:S.id,i,n:0,res:0,err:0,lock:false,solo:false,grupo:0,fin:finEtapa};
+  $('vInfo').hidden=true;$('vPlay').hidden=false;$('pEt').textContent='Etapa '+(i+1)+' de '+T.etapas.length;hud();
+  if(e.juego in MAQUINA){etiqueta();$('frame').src='about:blank';flash('Armando los grupos…',true);const p=play;
+    setTimeout(async()=>{if(play!==p)return;const {data,error}=await sb.rpc('mi_grupo',{s:S.id,e:i});if(play!==p)return;
+      const g=data&&data[0];if(error||!g||g.n<2)return aMaquina();
+      p.grupo=g.n;etiqueta();
+      $('frame').src='../'+e.juego+'/?torneo=1&sala='+g.sala+'&n='+g.n+'&host='+(g.orden===0?1:0)+'&hasta='+Math.round(p.fin-skew)},3000)}
+  else{etiqueta();cargar()}}
+function aMaquina(){if(!play||play.solo)return;play.solo=true;play.grupo=0;etiqueta();flash('Contra la máquina',true);cargar()}
+function cargar(){const e=T.etapas[play.i];play.lock=false;
+  const j=play.solo?(MAQUINA[e.juego]||INDIV[Math.floor(Math.random()*INDIV.length)]):e.juego;
+  $('frame').src='../'+j+'/?carrera=1&semilla='+encodeURIComponent(user.id.slice(0,8)+'-'+S.id+'-'+play.i+'-'+play.n+'-'+Math.random().toString(36).slice(2,6))}
+function salir(){if(!play)return;play=null;$('frame').src='about:blank';$('vPlay').hidden=true;$('vInfo').hidden=false;load()}
+function hud(){$('pPts').textContent=Math.max(0,cur);$('pBest').textContent=Math.max(best,cur);$('pRes').textContent=play?play.res:0;$('pErr').textContent=play?play.err:0}
+function flash(t,ok){const f=$('flash');f.textContent=t;f.className='flash '+(ok?'ok':'bad');setTimeout(()=>f.className='flash',1300)}
+async function anotar(p){const e=T.etapas[play.i];p=Math.max(-100,Math.min(300,Math.round(p)));if(!p)return true;
+  const {error}=await sb.from('torneo_puntos').insert({torneo_id:T.id,sesion_id:S.id,etapa:play.i,juego:e.juego,nombre:C.nombre(user),puntos:p});
+  if(error){flash('No se pudo guardar',false);return false}cur+=p;hud();return true}
+window.addEventListener('message',async e=>{if(!play||e.source!==$('frame').contentWindow||!e.data)return;const d=e.data;
+  // etapa en grupo: la Carrera o la mesa de Plano S mandan los puntos ya calculados
+  if(d.torneo&&!play.solo){
+    if(d.tipo==='solo')return aMaquina();
+    if(d.tipo==='puntos'&&typeof d.puntos==='number'){if(await anotar(d.puntos)){if(d.puntos>0)play.res++;else if(d.puntos<0)play.err++;hud();flash((d.puntos>0?'+':'')+d.puntos,d.puntos>=0)}}
+    return}
+  // etapa individual (o contra la máquina): +100 por desafío resuelto, −20 por error
+  if(!d.carrera||(play.grupo&&!play.solo))return;
+  if(d.tipo==='resuelto'){if(play.lock)return;play.lock=true;const n=play.n;
+    if(await anotar(OK)){play.res++;hud();flash('+'+OK,true)}
+    setTimeout(()=>{if(play&&play.n===n){play.n++;cargar()}},1300)}
+  if(d.tipo==='error'&&!play.lock){if(await anotar(-BAD)){play.err++;hud();flash('−'+BAD,false)}}});
+// Mientras juega, revisa cada 10 s si el profesor terminó la sesión o cerró el torneo.
+async function revisarSesion(){if(Date.now()-lastS<10000||!S)return;lastS=Date.now();
+  const {data}=await sb.from('sesiones').select('fin').eq('id',S.id).maybeSingle();if(data&&S)S.fin=data.fin;
+  const {data:t}=await sb.from('torneos').select('estado').eq('id',T.id).maybeSingle();if(t&&t.estado!=='abierto')T=null}
+async function inicio(u){user=u;
+  if(!sb||!u){$('noLogin').hidden=false;$('cur').hidden=$('none').hidden=true;return}
+  $('noLogin').hidden=true;await sync();await load()}
+if(C){C.barra('../');C.ready.then(inicio);setInterval(()=>{if(user){if(play)revisarSesion();else load()}},6000);setInterval(()=>{if(play||(T&&S))tick()},500)}
+else $('noLogin').hidden=false;
+}
+</script>
+</body>
+</html>

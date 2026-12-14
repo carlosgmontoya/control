@@ -15,6 +15,16 @@
     st.textContent = 'html.carrera .solo-normal{display:none!important}';
     document.head.appendChild(st);
   }
+  // ---- Modo torneo: un juego de grupo (Carrera, Plano S en línea) dentro de la página "Torneo" ----
+  // ?torneo=1&sala=…&n=…&host=0|1&hasta=… → sin menú, sin guardar en el score general; los puntos van al torneo.
+  const TORNEO = QS.get('torneo') === '1' && window.parent !== window;
+  if (TORNEO) {
+    document.documentElement.classList.add('carrera');
+    const st = document.createElement('style');
+    st.textContent = 'html.carrera .solo-normal{display:none!important}';
+    document.head.appendChild(st);
+  }
+  const aTorneo = (tipo, extra) => { if (TORNEO) window.parent.postMessage(Object.assign({ torneo: true, tipo }, extra || {}), location.origin) };
   const avisar = tipo => { if (CARRERA) window.parent.postMessage({ carrera: true, tipo }, location.origin) };
   const C = window.PLANS_CONFIG || {};
   const sb = (C.SUPABASE_URL && C.SUPABASE_ANON_KEY && window.supabase)
@@ -46,9 +56,9 @@
   }
 
   // Barra de navegación común: menú de juegos + quién juega, su total y su puesto.
-  const MENU = [['', 'Inicio'], ['emparejar/', 'Empareja'], ['plan-s-en-linea/', 'Plan S en línea'], ['realimentacion/', 'Ponle la realimentación'], ['nivel/', 'Cierra el lazo'], ['armar-lazo/', 'Arma el lazo'], ['sintoniza/', 'Sintoniza el PID'], ['carrera/', 'Carrera (4 jugadores)']];
+  const MENU = [['', 'Inicio'], ['torneo/', 'Torneo'], ['emparejar/', 'Empareja'], ['plan-s-en-linea/', 'Plan S en línea'], ['realimentacion/', 'Ponle la realimentación'], ['nivel/', 'Cierra el lazo'], ['armar-lazo/', 'Arma el lazo'], ['sintoniza/', 'Sintoniza el PID'], ['carrera/', 'Carrera (4 jugadores)']];
   function barra(home) {
-    if (CARRERA) return { refrescar() { } };
+    if (CARRERA || TORNEO) return { refrescar() { } };
     home = home || '../';
     const st = document.createElement('style');
     st.textContent = '.cnav{position:sticky;top:0;z-index:50;background:#1d2327;color:#f4f7f5;font:600 14px/1.3 Archivo,system-ui,sans-serif;' +
@@ -97,6 +107,7 @@
   async function guardar(juego, puntos, extra) {
     extra = extra || {};
     if (CARRERA) return { ok: false, motivo: 'carrera' };
+    if (TORNEO) return { ok: false, motivo: 'torneo' };
     if (!sb || !user) return { ok: false, motivo: 'sin-sesion' };
     puntos = Math.max(-1000, Math.min(1000, Math.round(puntos)));   // los errores se guardan en negativo
     if (!puntos) return { ok: false, motivo: 'cero' };
@@ -126,5 +137,5 @@
     return r.ok ? '+' + Math.round(puntos) + ' puntos para tu cuenta.' : 'No se pudieron guardar los puntos.';
   }
 
-  window.CUENTA = { sb, ready, user: () => user, nombre, onUser: f => fns.push(f), guardar, barra, miTotal, miPuesto, premiar, carrera: CARRERA, avisar };
+  window.CUENTA = { sb, ready, user: () => user, nombre, onUser: f => fns.push(f), guardar, barra, miTotal, miPuesto, premiar, carrera: CARRERA, avisar, torneo: TORNEO, aTorneo, qs: QS };
 })();

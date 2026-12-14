@@ -37,6 +37,7 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--acc);outline-of
 .small{color:var(--mute);font-size:14px}
 ol.rk{margin:0;padding-left:28px}
 ol.rk li{padding:5px 0;border-bottom:1px solid var(--line)}
+details{padding:6px 0;border-bottom:1px solid var(--line)}details summary{cursor:pointer}
 ol.rk li.me{background:var(--hi);font-weight:700}
 .pts{float:right;font-variant-numeric:tabular-nums}
 table{width:100%;border-collapse:collapse;font-size:15px}
@@ -52,12 +53,13 @@ footer{margin-top:32px;color:var(--mute);font-size:14px}
   <div class="cols">
     <section>
       <div class="grid">
+        <a class="g" href="torneo/" style="border-color:var(--acc)"><h3>🏆 Torneo</h3><p>Etapas de 5 minutos con los juegos. Puntaje propio del torneo; ganan los 3 mejores.</p></a>
         <a class="g" href="emparejar/"><h3>Plan S: empareja</h3><p>Une sistemas (polos y G(s)) con su respuesta al escalón en desafíos continuos.</p></a>
         <a class="g" href="sintoniza/"><h3>Sintoniza el PID</h3><p>Mira la respuesta al escalón, decide qué ganancia mover y métela en la zona meta.</p></a>
         <a class="g" href="carrera/"><h3>Carrera (4 jugadores)</h3><p>Cuatro estudiantes resuelven el mismo desafío a la vez: el primero gana más puntos.</p></a>
         <a class="g" href="plan-s-en-linea/"><h3>Plan S en línea</h3><p>Juego de cartas multijugador de 2 a 4 personas, cada una en su dispositivo.</p></a>
         <a class="g" href="realimentacion/"><h3>Ponle la realimentación</h3><p>Dibuja la realimentación en diagramas con los módulos del laboratorio.</p></a>
-        <a class="g" href="nivel/"><h3>Cierra el lazo</h3><p>Cablea la realimentación sobre esquemas del laboratorio: nivel, velocidad, posición y Elemento PT2.</p></a>
+        <a class="g" href="nivel/"><h3>Cierra el lazo</h3><p>Cablea la realimentación sobre esquemas del laboratorio: nivel, sistema térmico y sistema eléctrico.</p></a>
         <a class="g" href="armar-lazo/"><h3>Arma el lazo</h3><p>Arrastra los módulos a su lugar en el diagrama de bloques: nivel de un tanque, temperatura y velocidad de un motor.</p></a>
       </div>
     </section>
@@ -86,9 +88,13 @@ footer{margin-top:32px;color:var(--mute);font-size:14px}
         <ol class="rk" id="rk"></ol>
         <p class="small" id="rkNote" style="margin:8px 0 0"></p>
       </div>
+      <div class="box" id="hist" hidden>
+        <h2>Historial</h2>
+        <div id="histList"></div>
+      </div>
     </aside>
   </div>
-  <footer>Oscar Wenceslao Rivas y Néstor Lozano</footer>
+  <footer>Oscar Wenceslao Rivas y Néstor Lozano<span id="adm" hidden> · <a href="panel/" style="color:inherit">Panel de control</a></span></footer>
 </main>
 <script>
 {
@@ -110,7 +116,7 @@ $('bAuth').onclick=async()=>{const email=$('fMail').value.trim(),password=$('fPa
 $('bOut').onclick=()=>sb.auth.signOut();
 async function pintar(u){
   $('out').hidden=!!u||!sb;$('in').hidden=!u;$('noCfg').hidden=!!sb;
-  await ranking(u);
+  await ranking(u);historial(u);
   if(!u)return;
   $('hello').textContent='Hola, '+C.nombre(u);
   const {data:rows}=await sb.from('ranking_juego').select('juego,total,desafios').eq('user_id',u.id);
@@ -128,6 +134,18 @@ async function ranking(u){const ol=$('rk');ol.innerHTML='';
   data.forEach(r=>{const li=document.createElement('li');if(r.user_id===u.id)li.className='me';const n=document.createElement('span');n.textContent=r.nombre;
     const p=document.createElement('span');p.className='pts';p.textContent=r.total;li.append(n,p);ol.append(li)});
   $('rkNote').textContent=data.length?'Suma de puntos en todos los juegos.':'Todavía no hay puntajes.'}
+const esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+// Historial: temporadas del score general (si el profesor las hace visibles) y podios de torneos cerrados.
+async function historial(u){const box=document.createElement('div');if(!sb||!u){$('hist').hidden=true;return}
+  const {data:adm}=await sb.rpc('es_admin');$('adm').hidden=!adm;
+  const [{data:te},{data:to}]=await Promise.all([sb.from('temporadas').select('id,nombre,created_at').order('created_at',{ascending:false}).limit(6),
+    sb.from('torneos').select('id,nombre,cerrado_at').eq('estado','cerrado').order('cerrado_at',{ascending:false}).limit(6)]);
+  for(const t of to||[]){const {data:p}=await sb.rpc('podio',{t:t.id});if(!p||!p.length)continue;
+    const d=document.createElement('details');d.innerHTML='<summary><b>🏆 '+esc(t.nombre)+'</b></summary><ol class="rk">'+p.map(r=>'<li>'+['🥇','🥈','🥉'][r.puesto-1]+' '+esc(r.nombre)+'<span class="pts">'+r.total+'</span></li>').join('')+'</ol>';box.append(d)}
+  for(const t of te||[]){const d=document.createElement('details');d.innerHTML='<summary><b>'+esc(t.nombre)+'</b></summary><ol class="rk"></ol>';
+    d.ontoggle=async()=>{if(!d.open)return;const {data:p}=await sb.from('temporada_puntajes').select('puesto,user_id,nombre,total').eq('temporada_id',t.id).order('puesto').limit(20);
+      d.querySelector('ol').innerHTML=(p||[]).map(r=>'<li'+(r.user_id===u.id?' class="me"':'')+'>'+esc(r.nombre)+'<span class="pts">'+r.total+'</span></li>').join('')};box.append(d)}
+  $('histList').replaceChildren(...box.children);$('hist').hidden=!$('histList').children.length}
 if(C){C.barra('./');C.onUser(pintar);C.ready.then(pintar)}else pintar(null);
 }
 </script>
